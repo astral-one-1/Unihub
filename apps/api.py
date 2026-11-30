@@ -233,6 +233,12 @@ class StudentProfileViewSet(viewsets.ModelViewSet):
         ):
             return [IsAuthenticated()]
         return [DenyAll()]
+
+    def perform_destroy(self, instance):
+        # Profil o'chirilganda unga tegishli login akkaunti ham o'chadi.
+        instance.user.delete()
+
+
 class TutorAccountSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(read_only=True)
     username = serializers.CharField(source="user.username")
