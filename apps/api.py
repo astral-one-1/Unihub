@@ -114,11 +114,11 @@ class StudentGroupViewSet(ScopedViewSet):
         # Yaratish/o'zgartirish/o'chirish faqat administratorga.
         return [IsAuthenticated(), IsUniHubAdmin()]
 class StudentAccountSerializer(serializers.ModelSerializer):
-    username = serializers.CharField()
+    username = serializers.CharField(source="user.username")
     password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
-    full_name = serializers.CharField()
-    email = serializers.EmailField(required=False, allow_blank=True)
-    phone = serializers.CharField(required=False, allow_blank=True)
+    full_name = serializers.CharField(source="user.full_name")
+    email = serializers.EmailField(source="user.email", required=False, allow_blank=True)
+    phone = serializers.CharField(source="user.phone", required=False, allow_blank=True)
 
     class Meta:
         model = StudentProfile
@@ -154,9 +154,10 @@ class StudentAccountSerializer(serializers.ModelSerializer):
 
         password = attrs.get("password")
         if password:
+            user_data = attrs.get("user", {})
             target_user = self.instance.user if self.instance else User(
-                username=attrs.get("username", ""),
-                full_name=attrs.get("full_name", ""),
+                username=user_data.get("username", ""),
+                full_name=user_data.get("full_name", ""),
             )
             try:
                 validate_password(password, user=target_user)
@@ -166,11 +167,12 @@ class StudentAccountSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
-        username = validated_data.pop("username")
+        user_data = validated_data.pop("user", {})
+        username = user_data["username"]
         password = validated_data.pop("password")
-        full_name = validated_data.pop("full_name")
-        email = validated_data.pop("email", "")
-        phone = validated_data.pop("phone", "")
+        full_name = user_data["full_name"]
+        email = user_data.get("email", "")
+        phone = user_data.get("phone", "")
 
         account = User(
             username=username,
@@ -186,13 +188,10 @@ class StudentAccountSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
-        username = validated_data.pop("username", None)
+        user_data = validated_data.pop("user", {})
         password = validated_data.pop("password", None)
-        for field in ("full_name", "email", "phone"):
-            if field in validated_data:
-                setattr(instance.user, field, validated_data.pop(field))
-        if username:
-            instance.user.username = username
+        for field, value in user_data.items():
+            setattr(instance.user, field, value)
         if password:
             instance.user.set_password(password)
         instance.user.save()
