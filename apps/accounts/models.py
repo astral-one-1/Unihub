@@ -11,6 +11,7 @@ class User(AbstractUser):
     phone = models.CharField(max_length=30, blank=True)
     avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
     bio = models.TextField(blank=True)
+    avatar_border_color = models.CharField(max_length=7, blank=True, default="")
     is_active = models.BooleanField(default=True)
 
     def save(self, *args, **kwargs):
