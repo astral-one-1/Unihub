@@ -133,6 +133,7 @@ const StudentApp = {
             <button type="submit" class="btn btn-primary">Profilni yangilash</button>
           </form>
 
+          ${UI.renderAvatarColorPicker(this.user)}
           <div class="mt-3">
             <div class="fw-700 mb-2">Yutuqlarim</div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
