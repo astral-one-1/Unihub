@@ -1,4 +1,7 @@
 from rest_framework import serializers, viewsets
+from django.db import transaction
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.permissions import IsAuthenticated, BasePermission
 from apps.university.models import Faculty, Department, Direction, StudentGroup
 from apps.students.models import StudentProfile
@@ -11,6 +14,7 @@ from apps.notifications.models import Notification
 from apps.activity.models import ActivityLog
 from apps.chat.models import Conversation, Message
 from apps.accounts.permissions import IsUniHubAdmin
+from apps.accounts.models import User
 from apps.accounts.services import user_managed_group_ids
 
 class DenyAll(BasePermission):
@@ -79,7 +83,79 @@ DepartmentViewSet=build_viewset(Department,True)
 DirectionViewSet=build_viewset(Direction,True)
 StudentGroupViewSet=build_viewset(StudentGroup,True)
 StudentProfileViewSet=build_viewset(StudentProfile)
-TutorProfileViewSet=build_viewset(TutorProfile,True)
+class TutorAccountSerializer(serializers.ModelSerializer):
+    id = serializers.IntegerField(read_only=True)
+    username = serializers.CharField(source="user.username")
+    full_name = serializers.CharField(source="user.full_name")
+    email = serializers.EmailField(source="user.email", required=False, allow_blank=True)
+    phone = serializers.CharField(source="user.phone", required=False, allow_blank=True)
+    password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
+    status = serializers.SerializerMethodField()
+    is_active = serializers.BooleanField(source="user.is_active", write_only=True, required=False)
+
+    class Meta:
+        model = TutorProfile
+        fields = ("id", "username", "full_name", "email", "phone", "position", "password", "status", "is_active")
+
+    def get_status(self, obj):
+        return "active" if obj.user.is_active else "inactive"
+
+    def validate_username(self, value):
+        users = User.objects.filter(username=value)
+        if self.instance:
+            users = users.exclude(pk=self.instance.user_id)
+        if users.exists():
+            raise serializers.ValidationError("Bu login band. Boshqa login tanlang.")
+        return value
+
+    def validate(self, attrs):
+        if self.instance is None and not attrs.get("password"):
+            raise serializers.ValidationError({"password": "Yangi tyutor uchun parol kiritish shart."})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        user_data = validated_data.pop("user", {})
+        password = validated_data.pop("password")
+        user = User(
+            username=user_data["username"],
+            full_name=user_data["full_name"],
+            email=user_data.get("email", ""),
+            phone=user_data.get("phone", ""),
+            role=User.Role.TUTOR,
+            is_active=True,
+        )
+        try:
+            validate_password(password, user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)})
+        user.set_password(password)
+        user.save()
+        return TutorProfile.objects.create(user=user, **validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        user_data = validated_data.pop("user", {})
+        password = validated_data.pop("password", None)
+        for field, value in user_data.items():
+            setattr(instance.user, field, value)
+        if password:
+            try:
+                validate_password(password, user=instance.user)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({"password": list(exc.messages)})
+            instance.user.set_password(password)
+        instance.user.save()
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save()
+        return instance
+
+
+class TutorProfileViewSet(viewsets.ModelViewSet):
+    queryset = TutorProfile.objects.select_related("user").all().order_by("user__full_name")
+    serializer_class = TutorAccountSerializer
+    permission_classes = [IsAuthenticated, IsUniHubAdmin]
 TutorGroupViewSet=build_viewset(TutorGroup,True)
 SurveyViewSet=build_viewset(Survey)
 QuestionViewSet=build_viewset(Question)
