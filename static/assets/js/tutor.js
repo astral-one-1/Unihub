@@ -1,6 +1,7 @@
 const TutorApp = {
   builderQuestions: [],
   backendGroups: [],
+  backendStudents: [],
 
   async init(page) {
     this.user = UI.requireAuth('tutor');
@@ -12,8 +13,9 @@ const TutorApp = {
       this.user = { ...this.user, ...me };
 
       // Backenddan guruhlar ro'yxatini olish
-      const [groupsResponse] = await Promise.all([
-        UniHubAPI.get('groups/')
+      const [groupsResponse, studentsResponse] = await Promise.all([
+        UniHubAPI.get('groups/'),
+        UniHubAPI.get('students/')
       ]);
 
       const groups = Array.isArray(groupsResponse) ? groupsResponse : (groupsResponse.results || []);
@@ -34,6 +36,17 @@ const TutorApp = {
           course: group.course || '',
           tutor_id: this.user.id
         }));
+
+      const students = Array.isArray(studentsResponse) ? studentsResponse : (studentsResponse.results || []);
+      this.backendStudents = students.map(student => ({
+        ...student,
+        id: String(student.id),
+        group_id: String(student.group),
+        student_id_num: student.student_number,
+        full_name: student.full_name,
+        phone: student.phone || '',
+        username: student.username
+      }));
 
     } catch (error) {
       console.error('Tyutor ma’lumotlarini yuklashda xatolik:', error);
@@ -59,11 +72,7 @@ const TutorApp = {
   },
 
   getMyStudents() {
-    const db = Store.get();
-    const groupIds = new Set(this.getMyGroups().map(g => String(g.id)));
-    return (db.users || []).filter(user =>
-      user.role === 'student' && groupIds.has(String(user.group_id))
-    );
+    return this.backendStudents || [];
   },
 
 
@@ -137,7 +146,7 @@ const TutorApp = {
         <div class="card">
           <div class="card-header"><span class="card-title">Mening guruhlarim</span></div>
           ${myGroups.map(g => {
-            const cnt = myStudents.filter(s => s.group_id === g.id).length;
+            const cnt = myStudents.filter(s => String(s.group_id) === String(g.id)).length;
             return `
               <div style="padding:12px;border:1px solid var(--border);border-radius:12px;margin-bottom:10px;">
                 <div class="flex-between">
@@ -224,7 +233,7 @@ const TutorApp = {
             </thead>
             <tbody>
               ${myStudents.map(s => {
-                const grp = Store.getGroupById(s.group_id);
+                const grp = this.getMyGroups().find(g => String(g.id) === String(s.group_id));
                 return `
                   <tr>
                     <td>
@@ -300,6 +309,17 @@ const TutorApp = {
               <div class="form-group">
                 <label class="form-label">Talaba F.I.Sh</label>
                 <input type="text" id="stu-name" class="form-control" required placeholder="Masalan: Rahimov Azizbek">
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Login (username)</label>
+                  <input type="text" id="stu-username" class="form-control" required autocomplete="off" placeholder="azizbek_rahimov">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Parol</label>
+                  <input type="password" id="stu-password" class="form-control" autocomplete="new-password" placeholder="Kamida 8 ta belgi">
+                  <small class="text-muted" id="stu-password-help">Yangi talaba uchun majburiy</small>
+                </div>
               </div>
               <div class="form-row">
                 <div class="form-group">
@@ -385,65 +405,79 @@ const TutorApp = {
 
   openStudentModal(id = '') {
     document.getElementById('edit-stu-id').value = id;
+    const username = document.getElementById('stu-username');
+    const password = document.getElementById('stu-password');
+    const passwordHelp = document.getElementById('stu-password-help');
+    password.value = '';
+
     if (id) {
-      const s = Store.getUserById(id);
+      const s = this.backendStudents.find(item => String(item.id) === String(id));
+      if (!s) return UI.toast('Talaba ma’lumoti topilmadi', 'error');
       document.getElementById('stu-modal-title').textContent = 'Talaba ma’lumotlarini tahrirlash';
-      document.getElementById('stu-name').value = s.full_name;
+      document.getElementById('stu-name').value = s.full_name || '';
       document.getElementById('stu-group').value = s.group_id;
-      document.getElementById('stu-idnum').value = s.student_id_num;
-      document.getElementById('stu-phone').value = s.phone;
-      document.getElementById('stu-gpa').value = s.gpa;
+      document.getElementById('stu-idnum').value = s.student_number || s.student_id_num || '';
+      document.getElementById('stu-phone').value = s.phone || '';
+      document.getElementById('stu-gpa').value = s.gpa ?? '';
+      username.value = s.username || '';
+      username.readOnly = true;
+      password.required = false;
+      passwordHelp.textContent = 'Parolni almashtirish kerak bo‘lsa, yangi parol kiriting';
     } else {
       document.getElementById('stu-modal-title').textContent = 'Yangi talaba qo‘shish';
       document.getElementById('stu-name').value = '';
       document.getElementById('stu-idnum').value = 'ID-2026-' + Math.floor(10000 + Math.random() * 89999);
       document.getElementById('stu-phone').value = '+998 90 ';
       document.getElementById('stu-gpa').value = '4.5';
+      username.value = '';
+      username.readOnly = false;
+      password.required = true;
+      passwordHelp.textContent = 'Yangi talaba uchun majburiy';
     }
     UI.openModal('student-modal');
   },
 
-  saveStudent(e) {
+  async saveStudent(e) {
     e.preventDefault();
-    const db = Store.get();
     const id = document.getElementById('edit-stu-id').value;
-    const gid = document.getElementById('stu-group').value;
-    const grp = Store.getGroupById(gid);
+    const gid = Number(document.getElementById('stu-group').value);
     const payload = {
       full_name: document.getElementById('stu-name').value.trim(),
-      group_id: gid,
-      direction: grp ? grp.direction : 'Dasturiy injiniring',
-      student_id_num: document.getElementById('stu-idnum').value.trim(),
+      username: document.getElementById('stu-username').value.trim(),
+      password: document.getElementById('stu-password').value,
+      group: gid,
+      student_number: document.getElementById('stu-idnum').value.trim(),
       phone: document.getElementById('stu-phone').value.trim(),
-      gpa: Number(document.getElementById('stu-gpa').value)
+      gpa: document.getElementById('stu-gpa').value === '' ? null : Number(document.getElementById('stu-gpa').value),
+      course: (this.getMyGroups().find(g => String(g.id) === String(gid)) || {}).course || 1
     };
-    if (id) {
-      const idx = db.users.findIndex(u => u.id === id);
-      if (idx > -1) db.users[idx] = { ...db.users[idx], ...payload };
-      UI.toast('Talaba ma’lumotlari yangilandi');
-    } else {
-      db.users.push({
-        id: 'stu-' + Date.now(),
-        username: 'talaba' + Math.floor(10 + Math.random() * 90),
-        password: '123',
-        role: 'student',
-        faculty: 'Sun’iy intellekt va raqamli texnologiyalar',
-        course: grp ? grp.course : 1,
-        email: 'talaba@unihub.uz',
-        avatar: '',
-        online: true,
-        bio: 'UniHub talabasi.',
-        skills: ['Python'],
-        achievements: [],
-        following: [],
-        ...payload
-      });
-      Store.logActivity(this.user.full_name, `Yangi talaba qo‘shdi: ${payload.full_name}`);
-      UI.toast('Yangi talaba qo‘shildi');
+
+    if (id && !payload.password) delete payload.password;
+
+    try {
+      if (id) {
+        await UniHubAPI.patch(`students/${id}/`, payload);
+        UI.toast('Talaba ma’lumotlari yangilandi');
+      } else {
+        await UniHubAPI.post('students/', payload);
+        UI.toast('Talaba akkaunti va profili yaratildi');
+      }
+
+      const response = await UniHubAPI.get('students/');
+      const students = Array.isArray(response) ? response : (response.results || []);
+      this.backendStudents = students.map(student => ({
+        ...student,
+        id: String(student.id),
+        group_id: String(student.group),
+        student_id_num: student.student_number,
+        phone: student.phone || ''
+      }));
+      UI.closeModal('student-modal');
+      this.renderStudents();
+    } catch (error) {
+      console.error('Talabani saqlashda xatolik:', error);
+      UI.toast(error.message || 'Talabani saqlashda xatolik yuz berdi', 'error');
     }
-    Store.save(db);
-    UI.closeModal('student-modal');
-    this.renderStudents();
   },
 
   openTransferModal(id) {
@@ -451,28 +485,39 @@ const TutorApp = {
     UI.openModal('transfer-modal');
   },
 
-  confirmTransfer() {
-    const db = Store.get();
+  async confirmTransfer() {
     const id = document.getElementById('transfer-stu-id').value;
-    const targetGid = document.getElementById('transfer-target-group').value;
-    const st = db.users.find(u => u.id === id);
-    const grp = Store.getGroupById(targetGid);
-    if (st && grp) {
-      st.group_id = targetGid;
-      st.direction = grp.direction;
-      Store.save(db);
-      UI.toast(`${st.full_name} ${grp.name}ga ko‘chirildi`);
+    const targetGid = Number(document.getElementById('transfer-target-group').value);
+    const student = this.backendStudents.find(item => String(item.id) === String(id));
+    const group = this.getMyGroups().find(item => String(item.id) === String(targetGid));
+    if (!student || !group) return UI.toast('Talaba yoki guruh topilmadi', 'error');
+
+    try {
+      await UniHubAPI.patch(`students/${id}/`, { group: targetGid });
+      const response = await UniHubAPI.get('students/');
+      const students = Array.isArray(response) ? response : (response.results || []);
+      this.backendStudents = students.map(item => ({
+        ...item, id: String(item.id), group_id: String(item.group),
+        student_id_num: item.student_number, phone: item.phone || ''
+      }));
+      UI.toast(`${student.full_name} ${group.name}ga ko‘chirildi`);
+      UI.closeModal('transfer-modal');
+      this.renderStudents();
+    } catch (error) {
+      UI.toast(error.message || 'Guruhni almashtirishda xatolik', 'error');
     }
-    UI.closeModal('transfer-modal');
-    this.renderStudents();
   },
 
-  removeStudent(id) {
-    const db = Store.get();
-    db.users = db.users.filter(u => u.id !== id);
-    Store.save(db);
-    UI.toast('Talaba ro‘yxatdan o‘chirildi', 'warning');
-    this.renderStudents();
+  async removeStudent(id) {
+    if (!confirm('Talaba akkaunti va profilini o‘chirishni tasdiqlaysizmi?')) return;
+    try {
+      await UniHubAPI.delete(`students/${id}/`);
+      this.backendStudents = this.backendStudents.filter(item => String(item.id) !== String(id));
+      UI.toast('Talaba akkaunti va profili o‘chirildi', 'warning');
+      this.renderStudents();
+    } catch (error) {
+      UI.toast(error.message || 'Talabani o‘chirishda xatolik', 'error');
+    }
   },
 
   runDemoImport() {
