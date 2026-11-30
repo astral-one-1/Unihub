@@ -585,3 +585,32 @@ textarea.form-control {
 .mt-3 { margin-top: 18px; }
 .mb-2 { margin-bottom: 12px; }
 .mb-3 { margin-bottom: 18px; }
+
+
+/* Telegram Stories-style avatar border color picker */
+.avatar-color-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 520px;
+}
+.avatar-color-option {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--swatch);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 2px var(--swatch);
+  transition: transform .16s ease, box-shadow .16s ease;
+  cursor: pointer;
+}
+.avatar-color-option:hover { transform: scale(1.12); }
+.avatar-color-option.active { box-shadow: 0 0 0 3px var(--swatch), 0 0 0 6px var(--surface); transform: scale(1.08); }
+.avatar-color-option svg { width: 15px; height: 15px; stroke-width: 3; }
+@media (max-width: 520px) {
+  .avatar-color-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
