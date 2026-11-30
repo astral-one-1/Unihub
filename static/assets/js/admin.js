@@ -627,6 +627,7 @@ const AdminApp = {
             </div>
             <button type="submit" class="btn btn-primary">Ma’lumotlarni saqlash</button>
           </form>
+          ${UI.renderAvatarColorPicker(this.user)}
         </div>
 
         <div class="card" id="notifications">
