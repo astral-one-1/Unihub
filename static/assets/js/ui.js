@@ -61,10 +61,12 @@ const UI = {
     return `<section class="card mt-3 avatar-color-card">
       <div class="card-header"><span class="card-title">Ranglar</span><span class="text-muted text-sm">Avatar chegarasi</span></div>
       <p class="text-muted text-sm mb-3">Profil rasmingiz atrofidagi rangni tanlang. Tanlovingiz akkauntingizda saqlanadi.</p>
-      <div class="avatar-color-grid">${colors.map((color, index) => `
-        <button type="button" class="avatar-color-option ${selected === color ? 'active' : ''}" style="--swatch:${color}" aria-label="${index + 1}-rang" title="${index + 1}-rang" onclick="UI.setAvatarBorderColor('${color}')">
+      <div class="avatar-color-grid" style="display:grid;grid-template-columns:repeat(10,34px);gap:12px;max-width:100%;align-items:center;">
+        ${colors.map((color, index) => `
+        <button type="button" class="avatar-color-option ${selected === color ? 'active' : ''}" style="--swatch:${color};display:inline-flex;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;align-items:center;justify-content:center;border-radius:50%;border:3px solid var(--surface,#fff);background:${color};color:#fff;cursor:pointer;box-shadow:0 0 0 1px ${color};" aria-label="${index + 1}-rang" title="${index + 1}-rang" onclick="UI.setAvatarBorderColor('${color}')">
           ${selected === color ? '<i data-lucide="check"></i>' : ''}
-        </button>`).join('')}</div>
+        </button>`).join('')}
+      </div>
       <button type="button" class="btn btn-ghost btn-sm mt-2" onclick="UI.setAvatarBorderColor('')">Rangni olib tashlash</button>
     </section>`;
   },
