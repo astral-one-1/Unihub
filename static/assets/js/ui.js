@@ -71,7 +71,15 @@ const UI = {
 
   async setAvatarBorderColor(color) {
     try {
-      const result = await UniHubAPI.post('accounts/avatar-color/', { color });
+      const csrf = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '';
+      const response = await fetch('/accounts/avatar-color/', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(csrf) },
+        body: JSON.stringify({ color })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Rangni saqlashda xatolik');
       const current = Store.getCurrentUser();
       if (current) current.avatar_border_color = result.avatar_border_color;
       if (window.UNIHUB_SERVER_USER) window.UNIHUB_SERVER_USER.avatar_border_color = result.avatar_border_color;
