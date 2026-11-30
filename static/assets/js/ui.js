@@ -47,10 +47,47 @@ const UI = {
 
   renderAvatar(user, sizeClass = '') {
     if (!user) return `<div class="avatar ${sizeClass}">UH</div>`;
+    const color = /^#[0-9A-F]{6}$/i.test(user.avatar_border_color || '') ? user.avatar_border_color : '';
+    const ringStyle = color ? `style="--avatar-ring-color:${color};border:3px solid ${color};box-shadow:0 0 0 2px var(--surface),0 0 0 4px ${color};"` : '';
     if (user.avatar) {
-      return `<img src="${user.avatar}" alt="${user.full_name}" class="avatar ${sizeClass}">`;
+      return `<img src="${user.avatar}" alt="${user.full_name || 'Avatar'}" class="avatar ${sizeClass}" ${ringStyle}>`;
     }
-    return `<div class="avatar ${sizeClass}">${this.getInitials(user.full_name)}</div>`;
+    return `<div class="avatar ${sizeClass}" ${ringStyle}>${this.getInitials(user.full_name)}</div>`;
+  },
+
+  renderAvatarColorPicker(user) {
+    const colors = ['#FF1744','#F50057','#D500F9','#651FFF','#3D5AFE','#2979FF','#00B0FF','#00E5FF','#00BFA5','#00E676','#76FF03','#C6FF00','#FFEA00','#FFC400','#FF9100','#FF3D00','#FF6D00','#AEEA00','#E040FB','#7C4DFF'];
+    const selected = (user && user.avatar_border_color || '').toUpperCase();
+    return `<section class="card mt-3 avatar-color-card">
+      <div class="card-header"><span class="card-title">Ranglar</span><span class="text-muted text-sm">Avatar chegarasi</span></div>
+      <p class="text-muted text-sm mb-3">Profil rasmingiz atrofidagi rangni tanlang. Tanlovingiz akkauntingizda saqlanadi.</p>
+      <div class="avatar-color-grid">${colors.map((color, index) => `
+        <button type="button" class="avatar-color-option ${selected === color ? 'active' : ''}" style="--swatch:${color}" aria-label="${index + 1}-rang" title="${index + 1}-rang" onclick="UI.setAvatarBorderColor('${color}')">
+          ${selected === color ? '<i data-lucide="check"></i>' : ''}
+        </button>`).join('')}</div>
+      <button type="button" class="btn btn-ghost btn-sm mt-2" onclick="UI.setAvatarBorderColor('')">Rangni olib tashlash</button>
+    </section>`;
+  },
+
+  async setAvatarBorderColor(color) {
+    try {
+      const result = await UniHubAPI.post('accounts/avatar-color/', { color });
+      const current = Store.getCurrentUser();
+      if (current) current.avatar_border_color = result.avatar_border_color;
+      if (window.UNIHUB_SERVER_USER) window.UNIHUB_SERVER_USER.avatar_border_color = result.avatar_border_color;
+      if (window.StudentApp && StudentApp.user) {
+        StudentApp.user.avatar_border_color = result.avatar_border_color;
+        StudentApp.renderProfile();
+      } else if (window.TutorApp && TutorApp.user) {
+        TutorApp.user.avatar_border_color = result.avatar_border_color;
+        TutorApp.renderProfile();
+      } else {
+        location.reload();
+      }
+      this.toast(color ? 'Avatar rangi saqlandi' : 'Avatar rangi olib tashlandi');
+    } catch (error) {
+      this.toast(error.message || 'Rangni saqlashda xatolik', 'danger');
+    }
   },
 
   roleLabel(role) {
