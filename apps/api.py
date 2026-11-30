@@ -113,7 +113,124 @@ class StudentGroupViewSet(ScopedViewSet):
 
         # Yaratish/o'zgartirish/o'chirish faqat administratorga.
         return [IsAuthenticated(), IsUniHubAdmin()]
-StudentProfileViewSet=build_viewset(StudentProfile)
+class StudentAccountSerializer(serializers.ModelSerializer):
+    username = serializers.CharField()
+    password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
+    full_name = serializers.CharField()
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone = serializers.CharField(required=False, allow_blank=True)
+
+    class Meta:
+        model = StudentProfile
+        fields = (
+            "id", "username", "password", "full_name", "email", "phone",
+            "group", "student_number", "course", "gpa", "skills",
+            "achievements", "is_group_leader", "enrollment_date",
+        )
+        read_only_fields = ("id",)
+
+    def validate_username(self, value):
+        users = User.objects.filter(username=value)
+        if self.instance:
+            users = users.exclude(pk=self.instance.user_id)
+        if users.exists():
+            raise serializers.ValidationError("Bu login band. Boshqa login tanlang.")
+        return value
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        group = attrs.get("group", getattr(self.instance, "group", None))
+
+        if self.instance is None and not attrs.get("password"):
+            raise serializers.ValidationError({"password": "Yangi talaba uchun parol kiritish shart."})
+
+        if user and user.role == "tutor":
+            allowed = user_managed_group_ids(user) or []
+            if not group or group.id not in allowed:
+                raise serializers.ValidationError({
+                    "group": "Siz faqat o'zingizga biriktirilgan guruhga talaba qo'sha olasiz."
+                })
+
+        password = attrs.get("password")
+        if password:
+            target_user = self.instance.user if self.instance else User(
+                username=attrs.get("username", ""),
+                full_name=attrs.get("full_name", ""),
+            )
+            try:
+                validate_password(password, user=target_user)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({"password": list(exc.messages)})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        username = validated_data.pop("username")
+        password = validated_data.pop("password")
+        full_name = validated_data.pop("full_name")
+        email = validated_data.pop("email", "")
+        phone = validated_data.pop("phone", "")
+
+        account = User(
+            username=username,
+            full_name=full_name,
+            email=email,
+            phone=phone,
+            role=User.Role.STUDENT,
+            is_active=True,
+        )
+        account.set_password(password)
+        account.save()
+        return StudentProfile.objects.create(user=account, **validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        username = validated_data.pop("username", None)
+        password = validated_data.pop("password", None)
+        for field in ("full_name", "email", "phone"):
+            if field in validated_data:
+                setattr(instance.user, field, validated_data.pop(field))
+        if username:
+            instance.user.username = username
+        if password:
+            instance.user.set_password(password)
+        instance.user.save()
+
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save()
+        return instance
+
+
+class StudentProfileViewSet(viewsets.ModelViewSet):
+    serializer_class = StudentAccountSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = StudentProfile.objects.select_related(
+            "user",
+            "group",
+            "group__direction",
+            "group__direction__department",
+            "group__direction__department__faculty",
+        )
+        if user.is_superuser or user.role == "admin":
+            return queryset
+        if user.role == "tutor":
+            return queryset.filter(
+                group__tutor_assignments__tutor__user=user
+            ).distinct()
+        if user.role == "student":
+            return queryset.filter(user=user)
+        return StudentProfile.objects.none()
+
+    def get_permissions(self):
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsAuthenticated()]
+        if self.request.user.is_superuser or self.request.user.role in ("admin", "tutor"):
+            return [IsAuthenticated()]
+        return [DenyAll()]
 class TutorAccountSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(read_only=True)
     username = serializers.CharField(source="user.username")
