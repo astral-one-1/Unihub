@@ -228,7 +228,10 @@ class StudentProfileViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsAuthenticated()]
-        if self.request.user.is_superuser or self.request.user.role in ("admin", "tutor"):
+        user = self.request.user
+        if getattr(user, "is_authenticated", False) and (
+            user.is_superuser or getattr(user, "role", None) in ("admin", "tutor")
+        ):
             return [IsAuthenticated()]
         return [DenyAll()]
 class TutorAccountSerializer(serializers.ModelSerializer):
