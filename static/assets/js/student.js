@@ -17,7 +17,7 @@ const StudentApp = {
 
   renderDashboard() {
     const db = Store.get();
-    const grp = Store.getGroupById(this.user.group_id);
+    const grp = Store.getGroupById(this.user.group_id) || (this.user.group_id ? { id: this.user.group_id, name: this.user.group_name || '', direction: this.user.direction || '', tutor_id: null } : null);
     const myApps = db.applications.filter(a => a.student_id === this.user.id);
     const approvedApps = myApps.filter(a => a.status === 'approved');
     const startupsCount = Store.getStudentStartupsCount(this.user.id);
@@ -91,7 +91,7 @@ const StudentApp = {
 
   renderProfile() {
     const db = Store.get();
-    const grp = Store.getGroupById(this.user.group_id);
+    const grp = Store.getGroupById(this.user.group_id) || (this.user.group_id ? { id: this.user.group_id, name: this.user.group_name || '', direction: this.user.direction || '', tutor_id: null } : null);
     const myStartups = db.startups.filter(s => s.creator_id === this.user.id || s.members.includes(this.user.id));
     const myActs = db.social_activities.filter(a => a.student_id === this.user.id);
 
@@ -191,7 +191,7 @@ const StudentApp = {
 
   renderGroup() {
     const db = Store.get();
-    const grp = Store.getGroupById(this.user.group_id);
+    const grp = Store.getGroupById(this.user.group_id) || (this.user.group_id ? { id: this.user.group_id, name: this.user.group_name || '', direction: this.user.direction || '', tutor_id: null } : null);
     const tutor = grp ? Store.getUserById(grp.tutor_id) : null;
     const classmates = db.users.filter(u => u.role === 'student' && u.group_id === this.user.group_id);
 
