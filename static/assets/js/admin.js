@@ -120,69 +120,23 @@ const AdminApp = {
     UI.renderShell('dashboard', html);
   },
 
-  renderTutors() {
-    const db = Store.get();
-    const tutors = db.users.filter(u => u.role === 'tutor');
-
-    const html = `
+  async renderTutors() {
+    UI.renderShell('tutors', `
       <div class="page-header">
         <div>
           <h1 class="page-title">Tyutorlar boshqaruvi</h1>
-          <p class="page-subtitle">Tyutor hisoblarini yaratish, tahrirlash, faollashtirish va guruhlarni ko‘rish</p>
+          <p class="page-subtitle">Tyutor hisoblarini yaratish, tahrirlash va faollashtirish</p>
         </div>
         <button class="btn btn-primary" onclick="AdminApp.openTutorModal()"><i data-lucide="user-plus"></i> Yangi tyutor qo‘shish</button>
       </div>
-
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr>
-                <th>Tyutor F.I.Sh</th>
-                <th>Lavozim</th>
-                <th>Biriktirilgan guruhlar</th>
-                <th>Talabalar soni</th>
-                <th>Holat</th>
-                <th>Amallar</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${tutors.map(t => {
-                const groups = db.groups.filter(g => g.tutor_id === t.id);
-                const stuCount = db.users.filter(u => u.role === 'student' && groups.some(g => g.id === u.group_id)).length;
-                return `
-                  <tr>
-                    <td>
-                      <div class="flex-center">
-                        ${UI.renderAvatar(t, 'avatar-sm')}
-                        <div>
-                          <div class="fw-600">${t.full_name}</div>
-                          <div class="text-muted text-sm">${t.email} • @${t.username}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td>${t.position || 'Tyutor'}</td>
-                    <td>
-                      ${groups.length ? groups.map(g => `<span class="badge badge-primary">${g.name}</span>`).join(' ') : '<span class="text-muted text-sm">Biriktirilmagan</span>'}
-                    </td>
-                    <td class="fw-700">${stuCount} nafar</td>
-                    <td>${UI.statusBadge(t.status)}</td>
-                    <td>
-                      <div class="flex-center">
-                        <button class="btn btn-secondary btn-sm" onclick="AdminApp.openTutorModal('${t.id}')">Tahrirlash</button>
-                        <button class="btn ${t.status === 'active' ? 'btn-danger' : 'btn-success'} btn-sm" onclick="AdminApp.toggleTutorStatus('${t.id}')">
-                          ${t.status === 'active' ? 'Nofaol qilish' : 'Faollashtirish'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
+            <thead><tr><th>Tyutor F.I.Sh</th><th>Login / Email</th><th>Lavozim</th><th>Holat</th><th>Amallar</th></tr></thead>
+            <tbody id="tutors-table-body"><tr><td colspan="5">Tyutorlar yuklanmoqda...</td></tr></tbody>
           </table>
         </div>
       </div>
-
       <div class="modal-backdrop" id="tutor-modal">
         <div class="modal-box">
           <div class="modal-header">
@@ -199,11 +153,11 @@ const AdminApp = {
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Login (Username)</label>
-                  <input type="text" id="tut-username" class="form-control" required placeholder="tyutor4">
+                  <input type="text" id="tut-username" class="form-control" required placeholder="tyutor4" autocomplete="username">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Parol</label>
-                  <input type="text" id="tut-password" class="form-control" required value="123">
+                  <input type="password" id="tut-password" class="form-control" autocomplete="new-password">
                 </div>
               </div>
               <div class="form-row">
@@ -220,84 +174,135 @@ const AdminApp = {
                 <label class="form-label">Elektron pochta</label>
                 <input type="email" id="tut-email" class="form-control" placeholder="tyutor@unihub.uz">
               </div>
+              <p class="text-muted text-sm" id="tutor-password-hint">Parol kamida 10 belgidan iborat bo‘lishi kerak.</p>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" onclick="UI.closeModal('tutor-modal')">Bekor qilish</button>
-              <button type="submit" class="btn btn-primary">Saqlash</button>
+              <button type="submit" class="btn btn-primary" id="save-tutor-button">Saqlash</button>
             </div>
           </form>
         </div>
       </div>
-    `;
-    UI.renderShell('tutors', html);
+    `);
+    try {
+      const response = await UniHubAPI.get('tutors/');
+      this.tutors = Array.isArray(response) ? response : (response.results || []);
+      this.renderTutorRows();
+    } catch (error) {
+      const body = document.getElementById('tutors-table-body');
+      if (body) body.innerHTML = '<tr><td colspan="5">Tyutorlarni yuklab bo‘lmadi. ' + this.escapeHtml(error.message) + '</td></tr>';
+      UI.toast('Tyutorlar ro‘yxatini olishda xatolik: ' + error.message);
+    }
+  },
+
+  escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+  },
+
+  renderTutorRows() {
+    const body = document.getElementById('tutors-table-body');
+    if (!body) return;
+    if (!this.tutors || !this.tutors.length) {
+      body.innerHTML = '<tr><td colspan="5">Hozircha tyutorlar mavjud emas.</td></tr>';
+      return;
+    }
+    body.innerHTML = this.tutors.map(t => {
+      const active = t.status === 'active';
+      return `
+        <tr>
+          <td><div class="fw-600">${this.escapeHtml(t.full_name)}</div></td>
+          <td><div>${this.escapeHtml(t.username)}</div><div class="text-muted text-sm">${this.escapeHtml(t.email || '')}</div></td>
+          <td>${this.escapeHtml(t.position || 'Tyutor')}</td>
+          <td>${UI.statusBadge(t.status)}</td>
+          <td><div class="flex-center">
+            <button class="btn btn-secondary btn-sm" onclick="AdminApp.openTutorModal('${t.id}')">Tahrirlash</button>
+            <button class="btn ${active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="AdminApp.toggleTutorStatus('${t.id}')">${active ? 'Nofaol qilish' : 'Faollashtirish'}</button>
+          </div></td>
+        </tr>`;
+    }).join('');
   },
 
   openTutorModal(id = '') {
+    const tutor = id ? (this.tutors || []).find(item => String(item.id) === String(id)) : null;
+    if (id && !tutor) {
+      UI.toast('Tyutor topilmadi. Ro‘yxatni yangilang.');
+      return;
+    }
     document.getElementById('edit-tutor-id').value = id;
-    if (id) {
-      const t = Store.getUserById(id);
+    const password = document.getElementById('tut-password');
+    if (tutor) {
       document.getElementById('tutor-modal-title').textContent = 'Tyutor ma’lumotlarini tahrirlash';
-      document.getElementById('tut-name').value = t.full_name;
-      document.getElementById('tut-username').value = t.username;
-      document.getElementById('tut-password').value = t.password;
-      document.getElementById('tut-position').value = t.position || 'Tyutor';
-      document.getElementById('tut-phone').value = t.phone || '';
-      document.getElementById('tut-email').value = t.email || '';
+      document.getElementById('tut-name').value = tutor.full_name || '';
+      document.getElementById('tut-username').value = tutor.username || '';
+      document.getElementById('tut-position').value = tutor.position || 'Tyutor';
+      document.getElementById('tut-phone').value = tutor.phone || '';
+      document.getElementById('tut-email').value = tutor.email || '';
+      password.value = '';
+      password.required = false;
+      password.placeholder = 'O‘zgartirmaslik uchun bo‘sh qoldiring';
+      document.getElementById('tutor-password-hint').textContent = 'Parolni almashtirmasangiz, maydonni bo‘sh qoldiring.';
     } else {
       document.getElementById('tutor-modal-title').textContent = 'Yangi tyutor yaratish';
       document.getElementById('tut-name').value = '';
       document.getElementById('tut-username').value = '';
-      document.getElementById('tut-password').value = '123';
       document.getElementById('tut-position').value = 'Tyutor';
       document.getElementById('tut-phone').value = '';
       document.getElementById('tut-email').value = '';
+      password.value = '';
+      password.required = true;
+      password.placeholder = 'Kamida 10 belgi';
+      document.getElementById('tutor-password-hint').textContent = 'Parol kamida 10 belgidan iborat bo‘lishi kerak.';
     }
     UI.openModal('tutor-modal');
   },
 
-  saveTutor(e) {
+  async saveTutor(e) {
     e.preventDefault();
-    const db = Store.get();
     const id = document.getElementById('edit-tutor-id').value;
     const payload = {
       full_name: document.getElementById('tut-name').value.trim(),
       username: document.getElementById('tut-username').value.trim(),
-      password: document.getElementById('tut-password').value.trim(),
       position: document.getElementById('tut-position').value.trim(),
       phone: document.getElementById('tut-phone').value.trim(),
       email: document.getElementById('tut-email').value.trim()
     };
-
-    if (id) {
-      const idx = db.users.findIndex(u => u.id === id);
-      if (idx > -1) db.users[idx] = { ...db.users[idx], ...payload };
-      UI.toast('Tyutor ma’lumotlari yangilandi');
-    } else {
-      db.users.push({
-        id: 'tut-' + Date.now(),
-        role: 'tutor',
-        faculty: 'Sun’iy intellekt va raqamli texnologiyalar',
-        status: 'active',
-        assigned_groups: [],
-        avatar: '',
-        ...payload
-      });
-      Store.logActivity(this.user.full_name, `Yangi tyutor yaratdi: ${payload.full_name}`);
-      UI.toast('Yangi tyutor muvaffaqiyatli yaratildi');
+    const password = document.getElementById('tut-password').value;
+    if (password) payload.password = password;
+    if (!id && !password) {
+      UI.toast('Yangi tyutor uchun parol kiriting.');
+      return;
     }
-    Store.save(db);
-    UI.closeModal('tutor-modal');
-    this.renderTutors();
+    const button = document.getElementById('save-tutor-button');
+    button.disabled = true;
+    try {
+      if (id) {
+        await UniHubAPI.patch('tutors/' + id + '/', payload);
+        UI.toast('Tyutor ma’lumotlari yangilandi');
+      } else {
+        await UniHubAPI.post('tutors/', payload);
+        UI.toast('Yangi tyutor Django bazasida yaratildi');
+      }
+      UI.closeModal('tutor-modal');
+      await this.renderTutors();
+    } catch (error) {
+      UI.toast('Saqlashda xatolik: ' + error.message);
+    } finally {
+      button.disabled = false;
+    }
   },
 
-  toggleTutorStatus(id) {
-    const db = Store.get();
-    const t = db.users.find(u => u.id === id);
-    if (!t) return;
-    t.status = t.status === 'active' ? 'inactive' : 'active';
-    Store.save(db);
-    UI.toast(`Tyutor holati o‘zgartirildi: ${t.status === 'active' ? 'Faol' : 'Nofaol'}`);
-    this.renderTutors();
+  async toggleTutorStatus(id) {
+    const tutor = (this.tutors || []).find(item => String(item.id) === String(id));
+    if (!tutor) return;
+    try {
+      await UniHubAPI.patch('tutors/' + id + '/', { is_active: tutor.status !== 'active' });
+      UI.toast('Tyutor holati yangilandi');
+      await this.renderTutors();
+    } catch (error) {
+      UI.toast('Holatni o‘zgartirib bo‘lmadi: ' + error.message);
+    }
   },
 
   renderGroups() {
