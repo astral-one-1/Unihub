@@ -1,0 +1,22 @@
+from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+class User(AbstractUser):
+    class Role(models.TextChoices):
+        ADMIN = "admin", "Administrator"
+        TUTOR = "tutor", "Tyutor"
+        STUDENT = "student", "Talaba"
+    role = models.CharField(max_length=12, choices=Role.choices, default=Role.STUDENT, db_index=True)
+    full_name = models.CharField(max_length=180, blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
+    bio = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+
+    def save(self, *args, **kwargs):
+        if not self.full_name:
+            self.full_name = self.get_full_name() or self.username
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.full_name or self.username

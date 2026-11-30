@@ -1,0 +1,28 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — UniHub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="{% static 'assets/css/variables.css' %}">
+  <link rel="stylesheet" href="{% static 'assets/css/layout.css' %}">
+  <link rel="stylesheet" href="{% static 'assets/css/components.css' %}">
+</head>
+<body>
+{{ frontend_user|json_script:"unihub-server-user" }}
+<script>
+  const userNode = document.getElementById("unihub-server-user");
+  window.UNIHUB_SERVER_USER = userNode ? JSON.parse(userNode.textContent) : null;
+</script>
+<script src="{% static 'assets/js/api.js' %}"></script>
+
+  <script src="{% static 'assets/js/store.js' %}"></script>
+  <script src="{% static 'assets/js/ui.js' %}"></script>
+  <script src="{% static 'assets/js/admin.js' %}"></script>
+  <script>AdminApp.init('dashboard');</script>
+</body>
+</html>

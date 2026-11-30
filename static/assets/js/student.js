@@ -1,0 +1,768 @@
+const StudentApp = {
+  init(page) {
+    this.user = UI.requireAuth('student');
+    if (!this.user) return;
+    const routes = {
+      dashboard: () => this.renderDashboard(),
+      profile: () => this.renderProfile(),
+      group: () => this.renderGroup(),
+      surveys: () => this.renderSurveys(),
+      social: () => this.renderSocial(),
+      startups: () => this.renderStartups(),
+      feed: () => this.renderFeed(),
+      settings: () => this.renderSettings()
+    };
+    (routes[page] || routes.dashboard)();
+  },
+
+  renderDashboard() {
+    const db = Store.get();
+    const grp = Store.getGroupById(this.user.group_id);
+    const myApps = db.applications.filter(a => a.student_id === this.user.id);
+    const approvedApps = myApps.filter(a => a.status === 'approved');
+    const startupsCount = Store.getStudentStartupsCount(this.user.id);
+
+    const html = `
+      <div class="page-header">
+        <div class="flex-center">
+          ${UI.renderAvatar(this.user, 'avatar-lg')}
+          <div>
+            <h1 class="page-title">Salom, ${this.user.full_name.split(' ')[1] || this.user.full_name}!</h1>
+            <p class="page-subtitle">${grp ? grp.name : ''} • ${this.user.direction} • ${this.user.course}-kurs</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <a href="surveys.html" class="btn btn-primary"><i data-lucide="clipboard-check"></i> So‘rovnomalar</a>
+          <a href="startups.html" class="btn btn-secondary"><i data-lucide="rocket"></i> Yangi startap</a>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div><div class="stat-label">Startap loyihalarim</div><div class="stat-value">${startupsCount}</div><div class="stat-meta">Jamoaviy va shaxsiy</div></div>
+          <div class="stat-icon"><i data-lucide="rocket"></i></div>
+        </div>
+        <div class="stat-card">
+          <div><div class="stat-label">Yuborilgan arizalar</div><div class="stat-value">${myApps.length}</div><div class="stat-meta">Faol ishtirok</div></div>
+          <div class="stat-icon warning"><i data-lucide="file-text"></i></div>
+        </div>
+        <div class="stat-card">
+          <div><div class="stat-label">Tasdiqlangan arizalar</div><div class="stat-value">${approvedApps.length}</div><div class="stat-meta">Tyutor tomonidan tasdiqlangan</div></div>
+          <div class="stat-icon success"><i data-lucide="check-circle-2"></i></div>
+        </div>
+        <div class="stat-card">
+          <div><div class="stat-label">Obunalar (Following)</div><div class="stat-value">${(this.user.following || []).length}</div><div class="stat-meta">Talabalar tarmog‘i</div></div>
+          <div class="stat-icon navy"><i data-lucide="users"></i></div>
+        </div>
+      </div>
+
+      <div class="grid-main-side">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Tavsiya etilgan faoliyatlar va so‘rovnomalar</span>
+            <a href="surveys.html" class="text-sm fw-600" style="color:var(--primary);">Barchasi →</a>
+          </div>
+          ${db.surveys.filter(s => s.status === 'published' && s.target_groups.includes(this.user.group_id)).map(srv => `
+            <div style="padding:14px;border:1px solid var(--border);border-radius:12px;margin-bottom:10px;">
+              <div class="flex-between">
+                <span class="badge badge-primary">${srv.category}</span>
+                <span class="text-muted text-sm">Muddat: ${srv.deadline}</span>
+              </div>
+              <div class="fw-700 mt-1">${srv.title}</div>
+              <p class="text-muted text-sm mt-1">${srv.description}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">So‘nggi bildirishnomalar</span></div>
+          ${db.notifications.filter(n => n.role === 'all' || n.role === 'student').map(n => `
+            <div style="padding:10px;border-radius:10px;background:var(--surface-alt);margin-bottom:8px;">
+              <div class="fw-600 text-sm">${n.title}</div>
+              <div class="text-muted text-sm">${n.text}</div>
+              <div class="text-muted" style="font-size:11px;margin-top:2px;">${n.time}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    UI.renderShell('dashboard', html);
+  },
+
+  renderProfile() {
+    const db = Store.get();
+    const grp = Store.getGroupById(this.user.group_id);
+    const myStartups = db.startups.filter(s => s.creator_id === this.user.id || s.members.includes(this.user.id));
+    const myActs = db.social_activities.filter(a => a.student_id === this.user.id);
+
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Mening profilim</h1>
+          <p class="page-subtitle">Ommaviy talaba profili va shaxsiy akademik ma’lumotlarning ajratilgan ko‘rinishi</p>
+        </div>
+      </div>
+
+      <div class="grid-main-side">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Ommaviy profil (Boshqa talabalarga ko‘rinadi)</span>
+            <span class="badge badge-success">Ommaviy</span>
+          </div>
+          <div class="flex-center mb-3">
+            ${UI.renderAvatar(this.user, 'avatar-xl')}
+            <div>
+              <h2 style="font-size:20px;font-weight:800;">${this.user.full_name}</h2>
+              <p class="text-muted text-sm">${grp ? grp.name : ''} • ${this.user.direction}</p>
+              <label class="btn btn-secondary btn-sm mt-2" style="cursor:pointer;">
+                <i data-lucide="camera"></i> Rasm yuklash
+                <input type="file" accept="image/*" style="display:none;" onchange="StudentApp.uploadAvatar(this)">
+              </label>
+            </div>
+          </div>
+
+          <form onsubmit="StudentApp.saveProfile(event)">
+            <div class="form-group">
+              <label class="form-label">Biografiya (Ixtiyoriy)</label>
+              <textarea id="stu-bio" class="form-control">${this.user.bio || ''}</textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ko‘nikmalar (Vergul bilan ajrating)</label>
+              <input type="text" id="stu-skills" class="form-control" value="${(this.user.skills || []).join(', ')}">
+            </div>
+            <button type="submit" class="btn btn-primary">Profilni yangilash</button>
+          </form>
+
+          <div class="mt-3">
+            <div class="fw-700 mb-2">Yutuqlarim</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              ${(this.user.achievements || []).map(a => `<span class="badge badge-warning">🏆 ${a}</span>`).join('') || '<span class="text-muted text-sm">Hozircha kiritilmagan</span>'}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card mb-3" style="border-left:4px solid var(--navy);">
+            <div class="card-header">
+              <span class="card-title">Shaxsiy akademik ma’lumotlar</span>
+              <span class="badge badge-neutral">🔒 Maxfiy (Faqat siz va tyutor)</span>
+            </div>
+            <div class="text-sm mb-2"><b>Talaba ID:</b> ${this.user.student_id_num}</div>
+            <div class="text-sm mb-2"><b>Joriy GPA:</b> ${this.user.gpa}</div>
+            <div class="text-sm mb-2"><b>Telefon:</b> ${this.user.phone}</div>
+            <div class="text-sm"><b>Email:</b> ${this.user.email}</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><span class="card-title">Loyihalar (${myStartups.length}) va Faollik (${myActs.length})</span></div>
+            ${myStartups.map(s => `<div class="text-sm fw-600 mb-1">🚀 ${s.title}</div>`).join('')}
+            ${myActs.map(a => `<div class="text-sm text-muted mt-1">🏅 ${a.title}</div>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+    UI.renderShell('profile', html);
+  },
+
+  uploadAvatar(input) {
+    if (!input.files || !input.files[0]) return;
+    UI.readFileAsDataURL(input.files[0], (dataUrl) => {
+      const db = Store.get();
+      const u = db.users.find(x => x.id === this.user.id);
+      u.avatar = dataUrl;
+      Store.save(db);
+      this.user = u;
+      UI.toast('Profil rasmi yangilandi');
+      this.renderProfile();
+    });
+  },
+
+  saveProfile(e) {
+    e.preventDefault();
+    const db = Store.get();
+    const u = db.users.find(x => x.id === this.user.id);
+    u.bio = document.getElementById('stu-bio').value.trim();
+    u.skills = document.getElementById('stu-skills').value.split(',').map(s => s.trim()).filter(Boolean);
+    Store.save(db);
+    this.user = u;
+    UI.toast('Ommaviy profil ma’lumotlari saqlandi');
+    this.renderProfile();
+  },
+
+  renderGroup() {
+    const db = Store.get();
+    const grp = Store.getGroupById(this.user.group_id);
+    const tutor = grp ? Store.getUserById(grp.tutor_id) : null;
+    const classmates = db.users.filter(u => u.role === 'student' && u.group_id === this.user.group_id);
+
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Mening guruhim — ${grp ? grp.name : ''}</h1>
+          <p class="page-subtitle">${grp ? grp.direction : ''} • Guruh tyutori: ${tutor ? tutor.full_name : '-'}</p>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        ${classmates.map(c => {
+          const isFollowing = (this.user.following || []).includes(c.id);
+          return `
+            <div class="card">
+              <div class="flex-between mb-2">
+                <div class="flex-center">
+                  ${UI.renderAvatar(c)}
+                  <div>
+                    <div class="fw-700">${c.full_name}</div>
+                    <div class="text-muted text-sm">${c.online ? '🟢 Onlayn' : '⚪ Oflayn'}</div>
+                  </div>
+                </div>
+              </div>
+              <p class="text-muted text-sm mb-3">${c.bio || 'UniHub talabasi'}</p>
+              <div class="flex-between">
+                <span class="badge badge-primary">${Store.getStudentStartupsCount(c.id)} startap</span>
+                ${c.id !== this.user.id ? `
+                  <button class="btn ${isFollowing ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="StudentApp.toggleFollow('${c.id}', 'group')">
+                    ${isFollowing ? 'Obuna bo‘lingan' : 'Obuna bo‘lish'}
+                  </button>
+                ` : '<span class="badge badge-neutral">Siz</span>'}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    UI.renderShell('group', html);
+  },
+
+  renderSurveys() {
+    const db = Store.get();
+    const available = db.surveys.filter(s => s.status === 'published' && s.target_groups.includes(this.user.group_id));
+    const myApps = db.applications.filter(a => a.student_id === this.user.id);
+
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">So‘rovnomalar va Mening arizalarim</h1>
+          <p class="page-subtitle">Guruhingiz uchun ochiq so‘rovnomalarni to‘ldiring va arizalar holatini kuzating</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-3">
+        ${available.map(srv => {
+          const existing = myApps.find(a => a.survey_id === srv.id);
+          return `
+            <div class="card">
+              <div class="flex-between mb-2">
+                <span class="badge badge-primary">${srv.category}</span>
+                <span class="text-muted text-sm">Muddat: ${srv.deadline}</span>
+              </div>
+              <h3 class="fw-700" style="font-size:16px;">${srv.title}</h3>
+              <p class="text-muted text-sm mt-1 mb-3">${srv.description}</p>
+              ${existing ? `
+                <div class="flex-between">
+                  ${UI.statusBadge(existing.status)}
+                  <span class="text-muted text-sm">Topshirilgan: ${existing.submitted_at}</span>
+                </div>
+              ` : `
+                <button class="btn btn-primary btn-sm" onclick="StudentApp.openApplyModal('${srv.id}')">Ariza topshirish</button>
+              `}
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Topshirilgan arizalarim holati</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>So‘rovnoma</th><th>Topshirilgan sana</th><th>Holat</th><th>Tyutor izohi</th></tr></thead>
+            <tbody>
+              ${myApps.map(a => {
+                const srv = db.surveys.find(s => s.id === a.survey_id);
+                return `
+                  <tr>
+                    <td class="fw-600">${srv ? srv.title : '-'}</td>
+                    <td class="text-muted text-sm">${a.submitted_at}</td>
+                    <td>${UI.statusBadge(a.status)}</td>
+                    <td class="text-sm">${a.tutor_comment || '—'}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-backdrop" id="apply-modal">
+        <div class="modal-box modal-lg">
+          <div class="modal-header">
+            <span class="modal-title" id="apply-title">Ariza to‘ldirish</span>
+            <button class="icon-btn" onclick="UI.closeModal('apply-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+          </div>
+          <form onsubmit="StudentApp.submitApplication(event)">
+            <div class="modal-body" id="apply-body"></div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" onclick="UI.closeModal('apply-modal')">Bekor qilish</button>
+              <button type="submit" class="btn btn-primary">Arizani yuborish</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    UI.renderShell('surveys', html);
+  },
+
+  openApplyModal(srvId) {
+    const srv = Store.get().surveys.find(s => s.id === srvId);
+    if (!srv) return;
+    this.activeApplySurveyId = srvId;
+    document.getElementById('apply-title').textContent = srv.title;
+    document.getElementById('apply-body').innerHTML = srv.questions.map((q, i) => `
+      <div class="form-group">
+        <label class="form-label">${i + 1}. ${q.label}</label>
+        ${q.type === 'long_text' || q.type === 'bio' ? `<textarea name="${q.id}" class="form-control"></textarea>` :
+          q.type === 'dropdown' ? `<select name="${q.id}" class="form-control">${(q.options || []).map(o => `<option value="${o}">${o}</option>`).join('')}</select>` :
+          q.type === 'yes_no' ? `<select name="${q.id}" class="form-control"><option value="Ha">Ha</option><option value="Yo‘q">Yo‘q</option></select>` :
+          q.type === 'date' ? `<input type="date" name="${q.id}" class="form-control">` :
+          q.type === 'file_upload' || q.type === 'image_upload' ? `<input type="text" name="${q.id}" class="form-control" placeholder="Fayl nomi (masalan: sertifikat.pdf)">` :
+          `<input type="text" name="${q.id}" class="form-control" required>`}
+      </div>
+    `).join('');
+    UI.openModal('apply-modal');
+  },
+
+  submitApplication(e) {
+    e.preventDefault();
+    const db = Store.get();
+    const srv = db.surveys.find(s => s.id === this.activeApplySurveyId);
+    const fd = new FormData(e.target);
+    const answers = {};
+    srv.questions.forEach(q => {
+      answers[q.id] = fd.get(q.id) || '';
+    });
+    db.applications.unshift({
+      id: 'app-' + Date.now(),
+      survey_id: srv.id,
+      student_id: this.user.id,
+      submitted_at: '2026-11-28 14:45',
+      status: 'pending',
+      tutor_comment: '',
+      answers
+    });
+    Store.save(db);
+    Store.logActivity(this.user.full_name, `“${srv.title}” so‘rovnomasiga ariza yubordi`);
+    UI.closeModal('apply-modal');
+    UI.toast('Arizangiz tyutorga muvaffaqiyatli yuborildi!');
+    this.renderSurveys();
+  },
+
+  renderSocial() {
+    const db = Store.get();
+    const myActs = db.social_activities.filter(a => a.student_id === this.user.id);
+    const categories = [
+      'Sport',
+      'Madaniy faoliyat',
+      'Tashkiliy faoliyat',
+      'IT va texnologiyalar',
+      'Ilmiy faoliyat',
+      'Volontyorlik',
+      'Boshqa faoliyatlar'
+    ];
+
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Mening ijtimoiy faolligim</h1>
+          <p class="page-subtitle">Sport, IT, ilm-fan, volontyorlik va madaniy tadbirlardagi ishtirokingizni ulashing</p>
+        </div>
+        <button class="btn btn-primary" onclick="UI.openModal('social-modal')"><i data-lucide="plus"></i> Yangi faollik qo‘shish</button>
+      </div>
+
+      <div class="grid-2">
+        ${myActs.map(act => `
+          <div class="card">
+            <div class="flex-between mb-2">
+              <span class="badge badge-primary">${act.category}</span>
+              <span class="text-muted text-sm">${act.created_at}</span>
+            </div>
+            <h3 class="fw-700">${act.title}</h3>
+            <p class="text-muted text-sm mt-1">${act.description}</p>
+            ${act.image ? `<img src="${act.image}" class="post-image" alt="Faollik rasmi">` : ''}
+            <div class="text-muted text-sm mt-2">❤️ ${act.likes.length} ta layk • 💬 ${act.comments.length} ta izoh</div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="modal-backdrop" id="social-modal">
+        <div class="modal-box">
+          <div class="modal-header">
+            <span class="modal-title">Yangi ijtimoiy faollik e’lon qilish</span>
+            <button class="icon-btn" onclick="UI.closeModal('social-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+          </div>
+          <form onsubmit="StudentApp.publishActivity(event)">
+            <div class="modal-body">
+              <div class="form-group">
+                <label class="form-label">Kategoriya</label>
+                <select id="act-cat" class="form-control">
+                  ${categories.map(c => `<option value="${c}">${c}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Sarlavha</label>
+                <input type="text" id="act-title" class="form-control" required placeholder="Masalan: Respublika dasturlash olimpiadasi">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Tavsif (Ixtiyoriy)</label>
+                <textarea id="act-desc" class="form-control" placeholder="Tadbir haqida qisqacha ma’lumot..."></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Rasm yuklash (Ixtiyoriy)</label>
+                <input type="file" id="act-img" accept="image/*" class="form-control">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" onclick="UI.closeModal('social-modal')">Bekor qilish</button>
+              <button type="submit" class="btn btn-primary">Nashr qilish</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    UI.renderShell('social', html);
+  },
+
+  publishActivity(e) {
+    e.preventDefault();
+    const fileInput = document.getElementById('act-img');
+    const finalize = (imgData = '') => {
+      const db = Store.get();
+      const title = document.getElementById('act-title').value.trim();
+      db.social_activities.unshift({
+        id: 'act-' + Date.now(),
+        student_id: this.user.id,
+        category: document.getElementById('act-cat').value,
+        title,
+        description: document.getElementById('act-desc').value.trim(),
+        image: imgData,
+        created_at: 'Hozirgina',
+        likes: [],
+        comments: []
+      });
+      Store.save(db);
+      UI.closeModal('social-modal');
+      UI.toast('Ijtimoiy faollik lentaga joylandi!');
+      this.renderSocial();
+    };
+    if (fileInput.files && fileInput.files[0]) {
+      UI.readFileAsDataURL(fileInput.files[0], finalize);
+    } else {
+      finalize('');
+    }
+  },
+
+  renderStartups() {
+    const db = Store.get();
+    const otherStudents = db.users.filter(u => u.role === 'student' && u.id !== this.user.id);
+
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Talabalar Startap Loyihalari</h1>
+          <p class="page-subtitle">O‘z startapingizni yarating, talabalarni jamoaga taklif qiling va boshqa loyihalarni ko‘ring</p>
+        </div>
+        <button class="btn btn-primary" onclick="UI.openModal('startup-modal')"><i data-lucide="rocket"></i> Yangi startap yaratish</button>
+      </div>
+
+      <div class="grid-2">
+        ${db.startups.map(stp => {
+          const isMember = stp.members.includes(this.user.id);
+          return `
+            <div class="card">
+              <div class="flex-between mb-2">
+                <span class="badge badge-primary">${stp.category}</span>
+                <span class="badge badge-success">${stp.status}</span>
+              </div>
+              <h3 style="font-size:17px;font-weight:800;">${stp.title}</h3>
+              <p class="text-muted text-sm mt-1 mb-3">${stp.description}</p>
+              ${stp.image ? `<img src="${stp.image}" class="post-image" alt="Startap">` : ''}
+              <div class="mb-3">
+                <div class="text-sm fw-600 mb-1">Jamoa a’zolari (${stp.members.length} nafar):</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  ${stp.members.map(mid => {
+                    const m = Store.getUserById(mid);
+                    return m ? `<span class="badge badge-neutral">${m.full_name} (${Store.getStudentStartupsCount(m.id)} loyiha)</span>` : '';
+                  }).join('')}
+                </div>
+              </div>
+              <div class="flex-between">
+                <a href="${stp.link}" target="_blank" class="text-sm fw-600" style="color:var(--primary);">Loyiha havolasi ↗</a>
+                ${!isMember ? `<button class="btn btn-secondary btn-sm" onclick="StudentApp.joinStartup('${stp.id}')">Jamoaga qo‘shilish</button>` :
+                  `<span class="badge badge-success">Jamoa a’zosisiz</span>`}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="modal-backdrop" id="startup-modal">
+        <div class="modal-box">
+          <div class="modal-header">
+            <span class="modal-title">Yangi startap loyiha yaratish</span>
+            <button class="icon-btn" onclick="UI.closeModal('startup-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+          </div>
+          <form onsubmit="StudentApp.createStartup(event)">
+            <div class="modal-body">
+              <div class="form-group">
+                <label class="form-label">Startap nomi</label>
+                <input type="text" id="stp-title" class="form-control" required placeholder="Masalan: EduPath AI">
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Kategoriya</label>
+                  <select id="stp-cat" class="form-control">
+                    <option>IT va texnologiyalar</option>
+                    <option>Sun’iy intellekt</option>
+                    <option>EdTech</option>
+                    <option>Ijtimoiy loyiha</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Loyiha havolasi (GitHub / Demo)</label>
+                  <input type="url" id="stp-link" class="form-control" value="https://github.com/unihub-demo/project">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Loyiha tavsifi</label>
+                <textarea id="stp-desc" class="form-control" required placeholder="Loyiha qanday muammoni hal qiladi?"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Jamoaga talabalarni taklif qilish</label>
+                <div style="display:flex;flex-direction:column;gap:6px;max-height:130px;overflow-y:auto;padding:8px;border:1px solid var(--border);border-radius:10px;">
+                  ${otherStudents.map(s => `
+                    <label class="flex-center text-sm">
+                      <input type="checkbox" name="stp-member" value="${s.id}"> ${s.full_name} (${Store.getGroupById(s.group_id)?.name})
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Loyiha rasmi (Ixtiyoriy)</label>
+                <input type="file" id="stp-img" accept="image/*" class="form-control">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" onclick="UI.closeModal('startup-modal')">Bekor qilish</button>
+              <button type="submit" class="btn btn-primary">Startapni yaratish</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    UI.renderShell('startups', html);
+  },
+
+  createStartup(e) {
+    e.preventDefault();
+    const invited = Array.from(document.querySelectorAll('input[name="stp-member"]:checked')).map(c => c.value);
+    const members = Array.from(new Set([this.user.id, ...invited]));
+    const fileInput = document.getElementById('stp-img');
+    const saveStp = (imgData = '') => {
+      const db = Store.get();
+      const title = document.getElementById('stp-title').value.trim();
+      db.startups.unshift({
+        id: 'stp-' + Date.now(),
+        title,
+        category: document.getElementById('stp-cat').value,
+        description: document.getElementById('stp-desc').value.trim(),
+        link: document.getElementById('stp-link').value.trim(),
+        image: imgData,
+        creator_id: this.user.id,
+        members,
+        status: 'Yangi startap',
+        created_at: '2026-11-28'
+      });
+      Store.save(db);
+      Store.logActivity(this.user.full_name, `Yangi startap loyiha yaratdi: ${title}`);
+      UI.closeModal('startup-modal');
+      UI.toast('Startap loyiha va jamoa yaratildi!');
+      this.renderStartups();
+    };
+    if (fileInput.files && fileInput.files[0]) {
+      UI.readFileAsDataURL(fileInput.files[0], saveStp);
+    } else {
+      saveStp('');
+    }
+  },
+
+  joinStartup(stpId) {
+    const db = Store.get();
+    const stp = db.startups.find(s => s.id === stpId);
+    if (stp && !stp.members.includes(this.user.id)) {
+      stp.members.push(this.user.id);
+      Store.save(db);
+      UI.toast(`Siz “${stp.title}” jamoasiga qo‘shildingiz!`);
+      this.renderStartups();
+    }
+  },
+
+  renderFeed() {
+    const db = Store.get();
+    const suggested = db.users.filter(u => u.role === 'student' && u.id !== this.user.id);
+
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Talabalar ijtimoiy lentasi</h1>
+          <p class="page-subtitle">Kursdoshlar yutuqlari, startap yangiliklari va obunalar tarmog‘i</p>
+        </div>
+      </div>
+
+      <div class="grid-main-side">
+        <div>
+          ${db.social_activities.map(act => {
+            const author = Store.getUserById(act.student_id);
+            const grp = author ? Store.getGroupById(author.group_id) : null;
+            const liked = act.likes.includes(this.user.id);
+            return `
+              <div class="post-card">
+                <div class="flex-between mb-2">
+                  <div class="flex-center">
+                    ${UI.renderAvatar(author)}
+                    <div>
+                      <div class="fw-700">${author ? author.full_name : 'Talaba'} ${author?.online ? '🟢' : ''}</div>
+                      <div class="text-muted text-sm">${grp ? grp.name : ''} • ${act.created_at}</div>
+                    </div>
+                  </div>
+                  <span class="badge badge-primary">${act.category}</span>
+                </div>
+                <h4 class="fw-700 mt-2">${act.title}</h4>
+                <p class="text-muted text-sm mt-1">${act.description}</p>
+                ${act.image ? `<img src="${act.image}" class="post-image" alt="Post">` : ''}
+
+                <div class="flex-center mt-3" style="border-top:1px solid var(--border-light);padding-top:10px;">
+                  <button class="btn ${liked ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick="StudentApp.toggleLike('${act.id}')">
+                    ❤️ ${act.likes.length} Layk
+                  </button>
+                  <span class="text-muted text-sm">💬 ${act.comments.length} ta izoh</span>
+                </div>
+
+                <div class="mt-2">
+                  ${act.comments.map(c => {
+                    const cu = Store.getUserById(c.user_id);
+                    return `<div class="text-sm" style="padding:6px 10px;background:var(--surface-alt);border-radius:8px;margin-top:6px;">
+                      <b>${cu ? cu.full_name : ''}:</b> ${c.text}
+                    </div>`;
+                  }).join('')}
+                  <form class="flex-center mt-2" onsubmit="StudentApp.addComment(event, '${act.id}')">
+                    <input type="text" class="form-control" style="min-height:34px;" placeholder="Izoh yozing..." required>
+                    <button type="submit" class="btn btn-primary btn-sm">Yuborish</button>
+                  </form>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="card" id="following" style="height:fit-content;">
+          <div class="card-header"><span class="card-title">Tavsiya etilgan talabalar</span></div>
+          ${suggested.map(s => {
+            const isFollowing = (this.user.following || []).includes(s.id);
+            return `
+              <div class="flex-between" style="padding:10px 0;border-bottom:1px solid var(--border-light);">
+                <div class="flex-center">
+                  ${UI.renderAvatar(s, 'avatar-sm')}
+                  <div>
+                    <div class="fw-600 text-sm">${s.full_name}</div>
+                    <div class="text-muted" style="font-size:11.5px;">${Store.getGroupById(s.group_id)?.name} • ${s.online ? 'Faol' : 'Oflayn'}</div>
+                  </div>
+                </div>
+                <button class="btn ${isFollowing ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="StudentApp.toggleFollow('${s.id}', 'feed')">
+                  ${isFollowing ? 'Obuna' : '+ Kuzatish'}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+    UI.renderShell('feed', html);
+  },
+
+  toggleFollow(targetId, returnPage) {
+    const db = Store.get();
+    const me = db.users.find(u => u.id === this.user.id);
+    me.following = me.following || [];
+    if (me.following.includes(targetId)) {
+      me.following = me.following.filter(id => id !== targetId);
+      UI.toast('Obuna bekor qilindi', 'warning');
+    } else {
+      me.following.push(targetId);
+      UI.toast('Talabaga obuna bo‘ldingiz');
+    }
+    Store.save(db);
+    this.user = me;
+    if (returnPage === 'group') this.renderGroup();
+    else this.renderFeed();
+  },
+
+  toggleLike(actId) {
+    const db = Store.get();
+    const act = db.social_activities.find(a => a.id === actId);
+    if (!act) return;
+    if (act.likes.includes(this.user.id)) {
+      act.likes = act.likes.filter(id => id !== this.user.id);
+    } else {
+      act.likes.push(this.user.id);
+    }
+    Store.save(db);
+    this.renderFeed();
+  },
+
+  addComment(e, actId) {
+    e.preventDefault();
+    const inp = e.target.querySelector('input');
+    const text = inp.value.trim();
+    if (!text) return;
+    const db = Store.get();
+    const act = db.social_activities.find(a => a.id === actId);
+    if (act) {
+      act.comments.push({
+        id: 'c-' + Date.now(),
+        user_id: this.user.id,
+        text,
+        time: 'Hozirgina'
+      });
+      Store.save(db);
+      this.renderFeed();
+    }
+  },
+
+  renderSettings() {
+    const db = Store.get();
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Bildirishnomalar va Sozlamalar</h1>
+          <p class="page-subtitle">Hisob xavfsizligi va bildirishnoma sozlamalari</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card" id="notifications">
+          <div class="card-header"><span class="card-title">Barcha bildirishnomalar</span></div>
+          ${db.notifications.filter(n => n.role === 'all' || n.role === 'student').map(n => `
+            <div style="padding:10px;border-radius:10px;background:var(--surface-alt);margin-bottom:8px;">
+              <div class="fw-600 text-sm">${n.title}</div>
+              <div class="text-muted text-sm">${n.text}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Maxfiylik va interfeys</span></div>
+          <label class="flex-between mb-3"><span>Tungi / Yorug‘ rejim</span><button class="btn btn-secondary btn-sm" onclick="UI.toggleTheme()">Almashtirish</button></label>
+          <label class="flex-between"><span>Akademik ma’lumotlarni (ID, GPA) yashirish</span><input type="checkbox" checked disabled></label>
+        </div>
+      </div>
+    `;
+    UI.renderShell('settings', html);
+  }
+};

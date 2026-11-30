@@ -1,0 +1,93 @@
+from django.contrib import messages
+from django.contrib.auth import login, logout
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse, HttpResponseNotAllowed
+from django.shortcuts import render, redirect
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_POST
+from django.urls import reverse
+from .forms import UniHubLoginForm
+
+ROLE_PAGES = {
+    "admin": {"dashboard", "students", "tutors", "groups", "reports", "activity", "settings"},
+    "tutor": {"dashboard", "students", "groups", "surveys", "applications", "reports", "chat", "profile"},
+    "student": {"dashboard", "surveys", "chat", "feed", "social", "settings", "startups", "group", "profile"},
+}
+
+def frontend_user_payload(user):
+    data = {
+        "id": str(user.pk),
+        "username": user.username,
+        "role": "admin" if user.is_superuser else user.role,
+        "full_name": user.full_name or user.get_full_name() or user.username,
+        "email": user.email,
+        "phone": user.phone,
+        "avatar": user.avatar.url if user.avatar else "",
+        "status": "active" if user.is_active else "inactive",
+    }
+    if user.role == "student":
+        profile = getattr(user, "student_profile", None)
+        if profile:
+            data.update({
+                "student_id_num": profile.student_number,
+                "course": profile.course,
+                "gpa": float(profile.gpa) if profile.gpa is not None else None,
+                "group_id": str(profile.group_id),
+                "group_name": profile.group.name,
+                "direction": profile.group.direction.name,
+                "faculty": profile.group.direction.department.faculty.name,
+                "skills": profile.skills,
+                "achievements": profile.achievements,
+            })
+    elif user.role == "tutor":
+        profile = getattr(user, "tutor_profile", None)
+        if profile:
+            data.update({
+                "position": profile.position,
+                "faculty": profile.faculty.name if profile.faculty else "",
+                "assigned_groups": list(profile.assignments.values_list("group_id", flat=True)),
+            })
+    return data
+
+@ensure_csrf_cookie
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    form = UniHubLoginForm(request, data=request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.get_user()
+        if not user.is_active:
+            messages.error(request, "Hisob faol emas. Administratorga murojaat qiling.")
+        elif user.role not in ROLE_PAGES:
+            messages.error(request, "Hisob uchun ruxsat etilgan rol belgilanmagan.")
+        else:
+            login(request, user)
+            return redirect("dashboard")
+    return render(request, "accounts/login.html", {"form": form})
+
+@login_required
+def dashboard(request):
+    role = "admin" if request.user.is_superuser else request.user.role
+    if role not in ROLE_PAGES:
+        logout(request)
+        return redirect("login")
+    return redirect(f"/{role}/dashboard.html")
+
+@login_required
+def role_page(request, role, page):
+    effective_role = "admin" if request.user.is_superuser else request.user.role
+    if role != effective_role:
+        return redirect(f"/{effective_role}/dashboard.html")
+    if page not in ROLE_PAGES.get(role, set()):
+        return redirect(f"/{role}/dashboard.html")
+    template = f"frontend/{role}/{page}.html"
+    return render(request, template, {"frontend_user": frontend_user_payload(request.user)})
+
+@require_POST
+def logout_view(request):
+    logout(request)
+    return redirect("login")
+
+@login_required
+def me_view(request):
+    return JsonResponse(frontend_user_payload(request.user))

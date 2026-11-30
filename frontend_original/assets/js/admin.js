@@ -1,0 +1,657 @@
+const AdminApp = {
+  init(page) {
+    this.user = UI.requireAuth('admin');
+    if (!this.user) return;
+    const routes = {
+      dashboard: () => this.renderDashboard(),
+      tutors: () => this.renderTutors(),
+      groups: () => this.renderGroups(),
+      students: () => this.renderStudents(),
+      activity: () => this.renderActivity(),
+      reports: () => this.renderReports(),
+      settings: () => this.renderSettings()
+    };
+    (routes[page] || routes.dashboard)();
+  },
+
+  renderDashboard() {
+    const db = Store.get();
+    const students = db.users.filter(u => u.role === 'student');
+    const tutors = db.users.filter(u => u.role === 'tutor');
+    const activeSurveys = db.surveys.filter(s => s.status === 'published');
+
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Administrator Boshqaruv Paneli</h1>
+          <p class="page-subtitle">Sun’iy intellekt va raqamli texnologiyalar fakulteti umumiy ko‘rsatkichlari</p>
+        </div>
+        <div class="header-actions">
+          <a href="tutors.html" class="btn btn-primary"><i data-lucide="user-plus"></i> Tyutor qo‘shish</a>
+          <a href="groups.html" class="btn btn-secondary"><i data-lucide="plus"></i> Yangi guruh</a>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Jami talabalar</div>
+            <div class="stat-value">${students.length}</div>
+            <div class="stat-meta"><i data-lucide="trending-up" style="width:14px;height:14px;"></i> 100% tizimga ulangan</div>
+          </div>
+          <div class="stat-icon"><i data-lucide="users"></i></div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Jami tyutorlar</div>
+            <div class="stat-value">${tutors.length}</div>
+            <div class="stat-meta">${tutors.filter(t => t.status === 'active').length} nafar faol tyutor</div>
+          </div>
+          <div class="stat-icon success"><i data-lucide="user-check"></i></div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Jami guruhlar</div>
+            <div class="stat-value">${db.groups.length}</div>
+            <div class="stat-meta">3 ta ta’lim yo‘nalishi</div>
+          </div>
+          <div class="stat-icon navy"><i data-lucide="layers"></i></div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Faol so‘rovnomalar</div>
+            <div class="stat-value">${activeSurveys.length}</div>
+            <div class="stat-meta">${db.applications.length} ta ariza kelib tushgan</div>
+          </div>
+          <div class="stat-icon warning"><i data-lucide="clipboard-list"></i></div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Startap loyihalar</div>
+            <div class="stat-value">${db.startups.length}</div>
+            <div class="stat-meta">Talabalar tashabbuslari</div>
+          </div>
+          <div class="stat-icon"><i data-lucide="rocket"></i></div>
+        </div>
+      </div>
+
+      <div class="grid-main-side">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Guruhlar va yo‘nalishlar kesimida faollik</span>
+            <span class="badge badge-primary">2026 Kuzgi semestr</span>
+          </div>
+          <div class="bar-chart">
+            ${db.groups.map(g => {
+              const count = students.filter(s => s.group_id === g.id).length;
+              const apps = db.applications.filter(a => {
+                const st = Store.getUserById(a.student_id);
+                return st && st.group_id === g.id;
+              }).length;
+              const pct = Math.min(100, (count * 25) + (apps * 15));
+              return `
+                <div class="bar-col">
+                  <div class="bar-fill" style="height:${pct}%;">
+                    <span class="bar-val">${count} talaba</span>
+                  </div>
+                  <div class="bar-lbl">${g.name}<br><span style="font-size:10.5px;">${g.direction}</span></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">So‘nggi platforma faolligi</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            ${db.activity_logs.slice(0, 5).map(l => `
+              <div style="padding-bottom:10px;border-bottom:1px solid var(--border-light);">
+                <div class="fw-600 text-sm">${l.actor}</div>
+                <div class="text-muted" style="font-size:12.5px;">${l.action}</div>
+                <div class="text-muted" style="font-size:11px;margin-top:2px;">${l.time}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+    UI.renderShell('dashboard', html);
+  },
+
+  renderTutors() {
+    const db = Store.get();
+    const tutors = db.users.filter(u => u.role === 'tutor');
+
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Tyutorlar boshqaruvi</h1>
+          <p class="page-subtitle">Tyutor hisoblarini yaratish, tahrirlash, faollashtirish va guruhlarni ko‘rish</p>
+        </div>
+        <button class="btn btn-primary" onclick="AdminApp.openTutorModal()"><i data-lucide="user-plus"></i> Yangi tyutor qo‘shish</button>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tyutor F.I.Sh</th>
+                <th>Lavozim</th>
+                <th>Biriktirilgan guruhlar</th>
+                <th>Talabalar soni</th>
+                <th>Holat</th>
+                <th>Amallar</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tutors.map(t => {
+                const groups = db.groups.filter(g => g.tutor_id === t.id);
+                const stuCount = db.users.filter(u => u.role === 'student' && groups.some(g => g.id === u.group_id)).length;
+                return `
+                  <tr>
+                    <td>
+                      <div class="flex-center">
+                        ${UI.renderAvatar(t, 'avatar-sm')}
+                        <div>
+                          <div class="fw-600">${t.full_name}</div>
+                          <div class="text-muted text-sm">${t.email} • @${t.username}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>${t.position || 'Tyutor'}</td>
+                    <td>
+                      ${groups.length ? groups.map(g => `<span class="badge badge-primary">${g.name}</span>`).join(' ') : '<span class="text-muted text-sm">Biriktirilmagan</span>'}
+                    </td>
+                    <td class="fw-700">${stuCount} nafar</td>
+                    <td>${UI.statusBadge(t.status)}</td>
+                    <td>
+                      <div class="flex-center">
+                        <button class="btn btn-secondary btn-sm" onclick="AdminApp.openTutorModal('${t.id}')">Tahrirlash</button>
+                        <button class="btn ${t.status === 'active' ? 'btn-danger' : 'btn-success'} btn-sm" onclick="AdminApp.toggleTutorStatus('${t.id}')">
+                          ${t.status === 'active' ? 'Nofaol qilish' : 'Faollashtirish'}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-backdrop" id="tutor-modal">
+        <div class="modal-box">
+          <div class="modal-header">
+            <span class="modal-title" id="tutor-modal-title">Yangi tyutor qo‘shish</span>
+            <button class="icon-btn" onclick="UI.closeModal('tutor-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+          </div>
+          <form onsubmit="AdminApp.saveTutor(event)">
+            <div class="modal-body">
+              <input type="hidden" id="edit-tutor-id">
+              <div class="form-group">
+                <label class="form-label">F.I.Sh</label>
+                <input type="text" id="tut-name" class="form-control" required placeholder="Masalan: Xolmatov Jasur Akmalovich">
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Login (Username)</label>
+                  <input type="text" id="tut-username" class="form-control" required placeholder="tyutor4">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Parol</label>
+                  <input type="text" id="tut-password" class="form-control" required value="123">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Lavozimi</label>
+                  <input type="text" id="tut-position" class="form-control" value="Tyutor">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Telefon raqam</label>
+                  <input type="text" id="tut-phone" class="form-control" placeholder="+998 90 000 00 00">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Elektron pochta</label>
+                <input type="email" id="tut-email" class="form-control" placeholder="tyutor@unihub.uz">
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" onclick="UI.closeModal('tutor-modal')">Bekor qilish</button>
+              <button type="submit" class="btn btn-primary">Saqlash</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    UI.renderShell('tutors', html);
+  },
+
+  openTutorModal(id = '') {
+    document.getElementById('edit-tutor-id').value = id;
+    if (id) {
+      const t = Store.getUserById(id);
+      document.getElementById('tutor-modal-title').textContent = 'Tyutor ma’lumotlarini tahrirlash';
+      document.getElementById('tut-name').value = t.full_name;
+      document.getElementById('tut-username').value = t.username;
+      document.getElementById('tut-password').value = t.password;
+      document.getElementById('tut-position').value = t.position || 'Tyutor';
+      document.getElementById('tut-phone').value = t.phone || '';
+      document.getElementById('tut-email').value = t.email || '';
+    } else {
+      document.getElementById('tutor-modal-title').textContent = 'Yangi tyutor yaratish';
+      document.getElementById('tut-name').value = '';
+      document.getElementById('tut-username').value = '';
+      document.getElementById('tut-password').value = '123';
+      document.getElementById('tut-position').value = 'Tyutor';
+      document.getElementById('tut-phone').value = '';
+      document.getElementById('tut-email').value = '';
+    }
+    UI.openModal('tutor-modal');
+  },
+
+  saveTutor(e) {
+    e.preventDefault();
+    const db = Store.get();
+    const id = document.getElementById('edit-tutor-id').value;
+    const payload = {
+      full_name: document.getElementById('tut-name').value.trim(),
+      username: document.getElementById('tut-username').value.trim(),
+      password: document.getElementById('tut-password').value.trim(),
+      position: document.getElementById('tut-position').value.trim(),
+      phone: document.getElementById('tut-phone').value.trim(),
+      email: document.getElementById('tut-email').value.trim()
+    };
+
+    if (id) {
+      const idx = db.users.findIndex(u => u.id === id);
+      if (idx > -1) db.users[idx] = { ...db.users[idx], ...payload };
+      UI.toast('Tyutor ma’lumotlari yangilandi');
+    } else {
+      db.users.push({
+        id: 'tut-' + Date.now(),
+        role: 'tutor',
+        faculty: 'Sun’iy intellekt va raqamli texnologiyalar',
+        status: 'active',
+        assigned_groups: [],
+        avatar: '',
+        ...payload
+      });
+      Store.logActivity(this.user.full_name, `Yangi tyutor yaratdi: ${payload.full_name}`);
+      UI.toast('Yangi tyutor muvaffaqiyatli yaratildi');
+    }
+    Store.save(db);
+    UI.closeModal('tutor-modal');
+    this.renderTutors();
+  },
+
+  toggleTutorStatus(id) {
+    const db = Store.get();
+    const t = db.users.find(u => u.id === id);
+    if (!t) return;
+    t.status = t.status === 'active' ? 'inactive' : 'active';
+    Store.save(db);
+    UI.toast(`Tyutor holati o‘zgartirildi: ${t.status === 'active' ? 'Faol' : 'Nofaol'}`);
+    this.renderTutors();
+  },
+
+  renderGroups() {
+    const db = Store.get();
+    const tutors = db.users.filter(u => u.role === 'tutor' && u.status === 'active');
+
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Guruhlar boshqaruvi</h1>
+          <p class="page-subtitle">Universitet guruhlarini yaratish va tyutorlarga biriktirish / qayta biriktirish</p>
+        </div>
+        <button class="btn btn-primary" onclick="UI.openModal('group-modal')"><i data-lucide="plus"></i> Yangi guruh yaratish</button>
+      </div>
+
+      <div class="grid-3">
+        ${db.groups.map(g => {
+          const stuCount = db.users.filter(u => u.role === 'student' && u.group_id === g.id).length;
+          return `
+            <div class="card card-hover">
+              <div class="flex-between mb-2">
+                <span class="badge badge-primary">${g.course}-kurs</span>
+                <span class="fw-700 text-sm">${stuCount} talaba</span>
+              </div>
+              <h3 style="font-size:18px;font-weight:800;">${g.name}</h3>
+              <p class="text-muted text-sm mb-3">${g.direction}</p>
+
+              <div class="form-group">
+                <label class="form-label text-sm">Mas’ul tyutor (Qayta biriktirish)</label>
+                <select class="form-control" onchange="AdminApp.reassignGroup('${g.id}', this.value)">
+                  <option value="">-- Tyutor tanlang --</option>
+                  ${tutors.map(t => `<option value="${t.id}" ${g.tutor_id === t.id ? 'selected' : ''}>${t.full_name}</option>`).join('')}
+                </select>
+              </div>
+              <div class="text-muted text-sm">Guruh sardori: <b>${g.leader_name || 'Tayinlanmagan'}</b></div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="modal-backdrop" id="group-modal">
+        <div class="modal-box">
+          <div class="modal-header">
+            <span class="modal-title">Yangi universitet guruhi</span>
+            <button class="icon-btn" onclick="UI.closeModal('group-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+          </div>
+          <form onsubmit="AdminApp.createGroup(event)">
+            <div class="modal-body">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Guruh nomi</label>
+                  <input type="text" id="grp-name" class="form-control" required placeholder="Masalan: 202-guruh">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Kurs</label>
+                  <select id="grp-course" class="form-control">
+                    <option value="1">1-kurs</option>
+                    <option value="2">2-kurs</option>
+                    <option value="3">3-kurs</option>
+                    <option value="4">4-kurs</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Ta’lim yo‘nalishi</label>
+                <select id="grp-direction" class="form-control">
+                  <option value="Dasturiy injiniring">Dasturiy injiniring</option>
+                  <option value="Sun’iy intellekt">Sun’iy intellekt</option>
+                  <option value="Kompyuter injiniringi">Kompyuter injiniringi</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Mas’ul tyutor</label>
+                <select id="grp-tutor" class="form-control">
+                  ${tutors.map(t => `<option value="${t.id}">${t.full_name}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" onclick="UI.closeModal('group-modal')">Bekor qilish</button>
+              <button type="submit" class="btn btn-primary">Guruhni yaratish</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+    UI.renderShell('groups', html);
+  },
+
+  createGroup(e) {
+    e.preventDefault();
+    const db = Store.get();
+    const name = document.getElementById('grp-name').value.trim();
+    const tutor_id = document.getElementById('grp-tutor').value;
+    db.groups.push({
+      id: 'grp-' + Date.now(),
+      name,
+      faculty: 'Sun’iy intellekt va raqamli texnologiyalar',
+      direction: document.getElementById('grp-direction').value,
+      course: Number(document.getElementById('grp-course').value),
+      tutor_id,
+      leader_name: 'Tayinlanmagan'
+    });
+    Store.save(db);
+    Store.logActivity(this.user.full_name, `Yangi guruh yaratdi: ${name}`);
+    UI.closeModal('group-modal');
+    UI.toast(`${name} muvaffaqiyatli yaratildi`);
+    this.renderGroups();
+  },
+
+  reassignGroup(groupId, newTutorId) {
+    const db = Store.get();
+    const grp = db.groups.find(g => g.id === groupId);
+    if (!grp) return;
+    grp.tutor_id = newTutorId;
+    Store.save(db);
+    const tut = Store.getUserById(newTutorId);
+    Store.logActivity(this.user.full_name, `${grp.name} tyutorini o‘zgartirdi: ${tut ? tut.full_name : 'Biriktirilmagan'}`);
+    UI.toast(`${grp.name} yangi tyutorga biriktirildi`);
+  },
+
+  renderStudents() {
+    const db = Store.get();
+    const students = db.users.filter(u => u.role === 'student');
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Talabalar umumiy ko‘rinishi</h1>
+          <p class="page-subtitle">Barcha guruhlardagi talabalar ro‘yxati, o‘zlashtirish va startap faolligi</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Talaba F.I.Sh</th>
+                <th>ID raqam</th>
+                <th>Guruh</th>
+                <th>Yo‘nalish</th>
+                <th>GPA</th>
+                <th>Startaplar</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${students.map(s => {
+                const grp = Store.getGroupById(s.group_id);
+                return `
+                  <tr>
+                    <td>
+                      <div class="flex-center">
+                        ${UI.renderAvatar(s, 'avatar-sm')}
+                        <div>
+                          <div class="fw-600">${s.full_name}</div>
+                          <div class="text-muted text-sm">${s.phone}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="badge badge-neutral">${s.student_id_num}</span></td>
+                    <td><span class="badge badge-primary">${grp ? grp.name : '-'}</span></td>
+                    <td>${s.direction}</td>
+                    <td class="fw-700">${s.gpa}</td>
+                    <td><span class="badge badge-success">${Store.getStudentStartupsCount(s.id)} ta loyiha</span></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    UI.renderShell('students', html);
+  },
+
+  renderActivity() {
+    const db = Store.get();
+    const tutors = db.users.filter(u => u.role === 'tutor');
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Tyutorlar faolligi monitoringi</h1>
+          <p class="page-subtitle">Har bir tyutorning guruhlar bilan ishlash samaradorligi va so‘rovnoma statistikasi</p>
+        </div>
+      </div>
+      <div class="grid-3 mb-3">
+        ${tutors.map(t => {
+          const groups = db.groups.filter(g => g.tutor_id === t.id);
+          const surveys = db.surveys.filter(s => s.tutor_id === t.id);
+          const reviewed = db.applications.filter(a => surveys.some(s => s.id === a.survey_id) && a.status !== 'pending').length;
+          return `
+            <div class="card">
+              <div class="flex-between mb-2">
+                <div class="flex-center">
+                  ${UI.renderAvatar(t)}
+                  <div>
+                    <div class="fw-700">${t.full_name}</div>
+                    <div class="text-muted text-sm">${t.position}</div>
+                  </div>
+                </div>
+                ${UI.statusBadge(t.status)}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;background:var(--surface-alt);padding:12px;border-radius:12px;margin-top:12px;">
+                <div><div class="fw-800" style="font-size:18px;">${groups.length}</div><div class="text-muted" style="font-size:11px;">Guruh</div></div>
+                <div><div class="fw-800" style="font-size:18px;">${surveys.length}</div><div class="text-muted" style="font-size:11px;">So‘rovnoma</div></div>
+                <div><div class="fw-800" style="font-size:18px;">${reviewed}</div><div class="text-muted" style="font-size:11px;">Ko‘rilgan ariza</div></div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Tizimdagi harakatlar jurnali</span></div>
+        ${db.activity_logs.map(l => `
+          <div class="flex-between" style="padding:10px 0;border-bottom:1px solid var(--border-light);">
+            <div><span class="fw-600">${l.actor}:</span> <span class="text-muted">${l.action}</span></div>
+            <span class="text-muted text-sm">${l.time}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    UI.renderShell('activity', html);
+  },
+
+  renderReports() {
+    const db = Store.get();
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Hisobotlar va statistika</h1>
+          <p class="page-subtitle">Yuborilgan arizalar, tasdiqlash ko‘rsatkichlari va startap loyihalar tahlili</p>
+        </div>
+        <button class="btn btn-primary" onclick="AdminApp.exportSummaryCSV()"><i data-lucide="download"></i> Umumiy CSV yuklash</button>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Arizalar holati bo‘yicha taqsimot</span></div>
+          <div class="bar-chart">
+            ${[
+              { label: 'Tasdiqlangan', val: db.applications.filter(a => a.status === 'approved').length, color: 'var(--success)' },
+              { label: 'Kutilmoqda', val: db.applications.filter(a => a.status === 'pending').length, color: 'var(--warning)' },
+              { label: 'Ma’lumot so‘ralgan', val: db.applications.filter(a => a.status === 'info_requested').length, color: 'var(--primary)' },
+              { label: 'Rad etilgan', val: db.applications.filter(a => a.status === 'rejected').length, color: 'var(--danger)' }
+            ].map(item => `
+              <div class="bar-col">
+                <div class="bar-fill" style="height:${Math.max(15, item.val * 35)}%;background:${item.color};">
+                  <span class="bar-val">${item.val}</span>
+                </div>
+                <div class="bar-lbl">${item.label}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Startap loyihalar reyestri</span></div>
+          ${db.startups.map(st => `
+            <div style="padding:10px 0;border-bottom:1px solid var(--border-light);">
+              <div class="flex-between">
+                <span class="fw-700">${st.title}</span>
+                <span class="badge badge-primary">${st.status}</span>
+              </div>
+              <div class="text-muted text-sm mt-1">${st.category} • Jamoa a’zolari: ${st.members.length} nafar</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    UI.renderShell('reports', html);
+  },
+
+  exportSummaryCSV() {
+    const db = Store.get();
+    const rows = [['Guruh', 'Yonalish', 'Kurs', 'Talabalar soni']];
+    db.groups.forEach(g => {
+      const cnt = db.users.filter(u => u.role === 'student' && u.group_id === g.id).length;
+      rows.push([g.name, g.direction, g.course, cnt]);
+    });
+    const csv = '﻿' + rows.map(r => r.join(',')).join('
+');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'unihub_fakultet_hisobot.csv';
+    a.click();
+    UI.toast('CSV hisobot yuklab olindi');
+  },
+
+  renderSettings() {
+    const db = Store.get();
+    const html = `
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Admin Profili, Bildirishnomalar va Sozlamalar</h1>
+          <p class="page-subtitle">Shaxsiy ma’lumotlar va tizim parametrlarini boshqarish</p>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="Store.reset(); UI.toast('Demo ma’lumotlar boshlang‘ich holatga qaytarildi'); location.reload();">
+          <i data-lucide="rotate-ccw"></i> Demo bazani tiklash
+        </button>
+      </div>
+      <div class="grid-2">
+        <div class="card" id="profile">
+          <div class="card-header"><span class="card-title">Administrator profili</span></div>
+          <div class="flex-center mb-3">
+            ${UI.renderAvatar(this.user, 'avatar-lg')}
+            <div>
+              <div class="fw-700" style="font-size:16px;">${this.user.full_name}</div>
+              <div class="text-muted text-sm">${this.user.position}</div>
+            </div>
+          </div>
+          <form onsubmit="AdminApp.saveProfile(event)">
+            <div class="form-group">
+              <label class="form-label">F.I.Sh</label>
+              <input type="text" id="adm-fullname" class="form-control" value="${this.user.full_name}">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" id="adm-email" class="form-control" value="${this.user.email}">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Telefon</label>
+                <input type="text" id="adm-phone" class="form-control" value="${this.user.phone}">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Ma’lumotlarni saqlash</button>
+          </form>
+        </div>
+
+        <div class="card" id="notifications">
+          <div class="card-header">
+            <span class="card-title">Tizim bildirishnomalari</span>
+            <button class="btn btn-secondary btn-sm" onclick="UI.markAllNotifsRead()">Barchasini o‘qish</button>
+          </div>
+          ${db.notifications.map(n => `
+            <div style="padding:10px;border-radius:10px;background:${n.read ? 'var(--surface-alt)' : 'var(--primary-light)'};margin-bottom:8px;">
+              <div class="fw-600 text-sm">${n.title}</div>
+              <div class="text-muted text-sm">${n.text}</div>
+              <div class="text-muted" style="font-size:11px;margin-top:3px;">${n.time}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    UI.renderShell('settings', html);
+  },
+
+  saveProfile(e) {
+    e.preventDefault();
+    const db = Store.get();
+    const u = db.users.find(x => x.id === this.user.id);
+    u.full_name = document.getElementById('adm-fullname').value.trim();
+    u.email = document.getElementById('adm-email').value.trim();
+    u.phone = document.getElementById('adm-phone').value.trim();
+    Store.save(db);
+    UI.toast('Profil ma’lumotlari saqlandi');
+    this.renderSettings();
+  }
+};

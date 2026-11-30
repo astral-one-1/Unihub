@@ -1,0 +1,206 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tizimga kirish — UniHub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="{% static 'assets/css/variables.css' %}">
+  <link rel="stylesheet" href="{% static 'assets/css/components.css' %}">
+  <style>
+    .auth-page {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      background: var(--bg);
+    }
+    .auth-banner {
+      background: var(--navy);
+      color: #fff;
+      padding: 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+    .auth-banner::after {
+      content: '';
+      position: absolute;
+      width: 420px;
+      height: 420px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(36,87,232,0.35), transparent 70%);
+      bottom: -120px;
+      right: -100px;
+    }
+    .auth-card-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: var(--shadow-lg);
+    }
+    .role-switcher {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--surface-alt);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+    .role-tab {
+      padding: 9px 8px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .role-tab.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(36, 87, 232, 0.28);
+    }
+    .pass-wrap { position: relative; }
+    .pass-toggle {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-secondary);
+    }
+    .demo-box {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--primary-light);
+      border: 1px dashed var(--primary-border);
+      font-size: 12.5px;
+    }
+    @media (max-width: 900px) {
+      .auth-page { grid-template-columns: 1fr; }
+      .auth-banner { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-banner">
+      <div class="flex-center">
+        <div style="width:42px;height:42px;border-radius:12px;background:var(--primary);display:flex;align-items:center;justify-content:center;">
+          <i data-lucide="graduation-cap" style="width:24px;height:24px;color:#fff;"></i>
+        </div>
+        <span style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">UniHub</span>
+      </div>
+
+      <div style="max-width:460px;z-index:1;">
+        <span class="badge" style="background:rgba(255,255,255,0.12);color:#fff;margin-bottom:14px;">Universitet Raqamli Ekotizimi</span>
+        <h1 style="font-size:34px;font-weight:800;line-height:1.2;margin-bottom:16px;">Ma’lumotni bir marta kiriting — barcha jarayonlarda foydalaning.</h1>
+        <p style="color:#CBD5E1;font-size:15px;line-height:1.6;">
+          Administratorlar, tyutorlar va talabalarni yagona raqamli muhitda birlashtiruvchi zamonaviy platforma: so‘rovnomalar, avtomatik Excel hisobotlar, talabalar startaplari va ijtimoiy faollik monitoringi.
+        </p>
+      </div>
+
+      <div style="font-size:13px;color:#94A3B8;z-index:1;">
+        Sun’iy intellekt va raqamli texnologiyalar fakulteti • 2026
+      </div>
+    </div>
+
+    <div class="auth-card-wrap">
+      <div class="auth-card">
+        <div class="flex-between mb-2">
+          <div>
+            <h2 style="font-size:22px;font-weight:800;" id="auth-heading">Talaba kabinetiga kirish</h2>
+            <p class="text-muted text-sm" id="auth-sub">Guruhingiz, so‘rovnomalar va startap loyihalarni boshqaring</p>
+          </div>
+          <button class="icon-btn" onclick="UI.toggleTheme()" title="Mavzuni o‘zgartirish">
+            <i id="theme-icon" data-lucide="moon" style="width:17px;height:17px;"></i>
+          </button>
+        </div>
+
+        <form id="login-form" method="post" action="{% url 'login' %}">
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="badge badge-danger" style="display:flex;width:100%;padding:9px 12px;border-radius:10px;margin-bottom:14px;">
+              {{ form.non_field_errors }}
+            </div>
+          {% endif %}
+          {% if messages %}
+            {% for message in messages %}
+              <div class="badge badge-danger" style="display:flex;width:100%;padding:9px 12px;border-radius:10px;margin-bottom:14px;">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
+          <div class="form-group">
+            <label class="form-label" for="username">Foydalanuvchi nomi (Login)</label>
+            <input type="text" id="username" name="username" class="form-control" placeholder="Login" autocomplete="username" required autofocus>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="password">Parol</label>
+            <div class="pass-wrap">
+              <input type="password" id="password" name="password" class="form-control" placeholder="Parol" autocomplete="current-password" required>
+              <button type="button" class="pass-toggle" onclick="togglePass()" title="Parolni ko‘rsatish">
+                <i id="pass-eye" data-lucide="eye" style="width:17px;height:17px;"></i>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">
+            <i data-lucide="log-in"></i> Tizimga kirish
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="forgot-modal">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="modal-header">
+        <span class="modal-title">Parolni tiklash</span>
+        <button class="icon-btn" onclick="UI.closeModal('forgot-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted text-sm mb-3">Universitet elektron pochtangiz yoki talaba/tyutor ID raqamingizni kiriting. Tiklash havolasi yuboriladi.</p>
+        <div class="form-group">
+          <label class="form-label">Email yoki Login</label>
+          <input type="text" id="reset-email" class="form-control" placeholder="ism.familiya@unihub.uz">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="UI.closeModal('forgot-modal')">Bekor qilish</button>
+        <button class="btn btn-primary" onclick="UI.closeModal('forgot-modal'); UI.toast('Parolni tiklash yo‘riqnomasi yuborildi!');">Yuborish</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{% static 'assets/js/ui.js' %}"></script>
+  <script>
+    UI.initTheme();
+    function togglePass() {
+      const inp = document.getElementById('password');
+      const eye = document.getElementById('pass-eye');
+      const isPass = inp.type === 'password';
+      inp.type = isPass ? 'text' : 'password';
+      eye.setAttribute('data-lucide', isPass ? 'eye-off' : 'eye');
+      if (window.lucide) lucide.createIcons();
+    }
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>

@@ -1,0 +1,395 @@
+/* UniHub Shared UI, Navigation, Theme, Modals & Helpers */
+const UI = {
+  getRootPath() { return '/'; },
+
+  initTheme() {
+    const saved = localStorage.getItem('unihub_theme') || 'light';
+    document.documentElement.setAttribute('data-theme', saved);
+  },
+
+  toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme') || 'light';
+    const next = current === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('unihub_theme', next);
+    const icon = document.getElementById('theme-icon');
+    if (icon) {
+      icon.setAttribute('data-lucide', next === 'dark' ? 'sun' : 'moon');
+      if (window.lucide) lucide.createIcons();
+    }
+  },
+
+  toast(message, type = 'success') {
+    let container = document.getElementById('toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toast-container';
+      container.className = 'toast-container';
+      document.body.appendChild(container);
+    }
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.innerHTML = `<i data-lucide="${type === 'danger' ? 'alert-circle' : type === 'warning' ? 'alert-triangle' : 'check-circle-2'}" style="width:18px;height:18px;"></i><span>${message}</span>`;
+    container.appendChild(el);
+    if (window.lucide) lucide.createIcons();
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(6px)';
+      el.style.transition = '0.2s ease';
+      setTimeout(() => el.remove(), 220);
+    }, 3200);
+  },
+
+  getInitials(name) {
+    if (!name) return 'UH';
+    return name.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
+  },
+
+  renderAvatar(user, sizeClass = '') {
+    if (!user) return `<div class="avatar ${sizeClass}">UH</div>`;
+    if (user.avatar) {
+      return `<img src="${user.avatar}" alt="${user.full_name}" class="avatar ${sizeClass}">`;
+    }
+    return `<div class="avatar ${sizeClass}">${this.getInitials(user.full_name)}</div>`;
+  },
+
+  roleLabel(role) {
+    return role === 'admin' ? 'Administrator' : role === 'tutor' ? 'Tyutor' : 'Talaba';
+  },
+
+  statusBadge(status) {
+    const map = {
+      approved: ['Tasdiqlangan', 'badge-success'],
+      pending: ['Ko‘rib chiqilmoqda', 'badge-warning'],
+      rejected: ['Rad etilgan', 'badge-danger'],
+      info_requested: ['Qo‘shimcha ma’lumot so‘ralgan', 'badge-primary'],
+      published: ['Faol (Ochiq)', 'badge-success'],
+      closed: ['Yopilgan', 'badge-neutral'],
+      active: ['Faol', 'badge-success'],
+      inactive: ['Nofaol', 'badge-danger']
+    };
+    const [label, cls] = map[status] || [status, 'badge-neutral'];
+    return `<span class="badge ${cls}">${label}</span>`;
+  },
+
+  requireAuth(expectedRole = null) {
+    this.initTheme();
+    const user = Store.getCurrentUser();
+    const root = this.getRootPath();
+    if (!user) {
+      window.location.href = `${root}login.html`;
+      return null;
+    }
+    if (expectedRole && user.role !== expectedRole) {
+      window.location.href = `${root}${user.role}/dashboard.html`;
+      return null;
+    }
+    return user;
+  },
+
+  getNavItems(role) {
+    const root = this.getRootPath();
+    if (role === 'admin') {
+      return [
+        { section: 'Asosiy boshqaruv' },
+        { id: 'dashboard', label: 'Admin Dashboard', icon: 'layout-dashboard', href: `${root}admin/dashboard.html` },
+        { id: 'tutors', label: 'Tyutorlar boshqaruvi', icon: 'user-check', href: `${root}admin/tutors.html` },
+        { id: 'groups', label: 'Guruhlar boshqaruvi', icon: 'layers', href: `${root}admin/groups.html` },
+        { id: 'students', label: 'Talabalar umumiy ko‘rinishi', icon: 'users', href: `${root}admin/students.html` },
+        { section: 'Monitoring va tahlil' },
+        { id: 'activity', label: 'Tyutor faolligi monitoringi', icon: 'activity', href: `${root}admin/activity.html` },
+        { id: 'reports', label: 'Hisobotlar va statistika', icon: 'bar-chart-3', href: `${root}admin/reports.html` },
+        { section: 'Tizim' },
+        { id: 'notifications', label: 'Bildirishnomalar', icon: 'bell', href: `${root}admin/settings.html#notifications` },
+        { id: 'profile', label: 'Admin profili', icon: 'user-cog', href: `${root}admin/settings.html#profile` },
+        { id: 'settings', label: 'Sozlamalar', icon: 'settings', href: `${root}admin/settings.html` }
+      ];
+    }
+    if (role === 'tutor') {
+      return [
+        { section: 'Asosiy' },
+        { id: 'dashboard', label: 'Tyutor Dashboard', icon: 'layout-dashboard', href: `${root}tutor/dashboard.html` },
+        { id: 'groups', label: 'Mening guruhlarim', icon: 'layers', href: `${root}tutor/groups.html` },
+        { id: 'students', label: 'Talabalar boshqaruvi', icon: 'users', href: `${root}tutor/students.html` },
+        { section: 'So‘rov va arizalar' },
+        { id: 'surveys', label: 'So‘rovnomalar', icon: 'clipboard-list', href: `${root}tutor/surveys.html` },
+        { id: 'applications', label: 'Arizalarni ko‘rib chiqish', icon: 'file-check-2', href: `${root}tutor/applications.html` },
+        { id: 'reports', label: 'Excel hisobotlar', icon: 'file-spreadsheet', href: `${root}tutor/reports.html` },
+        { section: 'Talabalar hayoti' },
+        { id: 'activity', label: 'Talabalar faolligi', icon: 'sparkles', href: `${root}tutor/students.html#activity` },
+        { id: 'startups', label: 'Startap loyihalar', icon: 'rocket', href: `${root}tutor/students.html#startups` },
+        { id: 'chat', label: 'Ichki xabarlar (Chat)', icon: 'message-square', href: `${root}tutor/chat.html` },
+        { section: 'Shaxsiy' },
+        { id: 'notifications', label: 'Bildirishnomalar', icon: 'bell', href: `${root}tutor/profile.html#notifications` },
+        { id: 'profile', label: 'Tyutor profili', icon: 'user', href: `${root}tutor/profile.html` },
+        { id: 'settings', label: 'Sozlamalar', icon: 'settings', href: `${root}tutor/profile.html#settings` }
+      ];
+    }
+    return [
+      { section: 'Asosiy' },
+      { id: 'dashboard', label: 'Talaba Dashboard', icon: 'layout-dashboard', href: `${root}student/dashboard.html` },
+      { id: 'profile', label: 'Mening profilim', icon: 'user', href: `${root}student/profile.html` },
+      { id: 'group', label: 'Mening guruhim', icon: 'users', href: `${root}student/group.html` },
+      { section: 'Faollik va loyihalar' },
+      { id: 'surveys', label: 'So‘rov va arizalar', icon: 'clipboard-check', href: `${root}student/surveys.html` },
+      { id: 'social', label: 'Ijtimoiy faollik', icon: 'award', href: `${root}student/social.html` },
+      { id: 'startups', label: 'Startap loyihalar', icon: 'rocket', href: `${root}student/startups.html` },
+      { section: 'Tarmoq va aloqa' },
+      { id: 'feed', label: 'Talabalar lentasi', icon: 'newspaper', href: `${root}student/feed.html` },
+      { id: 'following', label: 'Obunalar (Following)', icon: 'user-plus', href: `${root}student/feed.html#following` },
+      { id: 'chat', label: 'Ichki xabarlar (Chat)', icon: 'message-square', href: `${root}student/chat.html` },
+      { section: 'Shaxsiy' },
+      { id: 'notifications', label: 'Bildirishnomalar', icon: 'bell', href: `${root}student/settings.html#notifications` },
+      { id: 'settings', label: 'Sozlamalar', icon: 'settings', href: `${root}student/settings.html` }
+    ];
+  },
+
+  renderShell(activePageId, contentHtml) {
+    const user = Store.getCurrentUser();
+    if (!user) return;
+    const root = this.getRootPath();
+    const db = Store.get();
+    const navItems = this.getNavItems(user.role);
+    const unreadNotifs = db.notifications.filter(n => !n.read && (n.role === 'all' || n.role === user.role)).length;
+    const unreadMsgs = db.messages.filter(m => m.to === user.id && !m.read).length;
+    const isCollapsed = localStorage.getItem('unihub_sidebar_collapsed') === 'true';
+    const theme = document.documentElement.getAttribute('data-theme') || 'light';
+
+    const navHtml = navItems.map(item => {
+      if (item.section) {
+        return `<div class="nav-section-title">${item.section}</div>`;
+      }
+      const isActive = item.id === activePageId;
+      let badge = '';
+      if (item.id === 'chat' && unreadMsgs > 0) badge = `<span class="nav-badge">${unreadMsgs}</span>`;
+      if (item.id === 'notifications' && unreadNotifs > 0) badge = `<span class="nav-badge">${unreadNotifs}</span>`;
+      return `
+        <a href="${item.href}" class="nav-item ${isActive ? 'active' : ''}" data-nav-id="${item.id}">
+          <i data-lucide="${item.icon}"></i>
+          <span class="nav-label">${item.label}</span>
+          ${badge}
+        </a>
+      `;
+    }).join('');
+
+    const profileHref = user.role === 'admin' ? `${root}admin/settings.html#profile` :
+                        user.role === 'tutor' ? `${root}tutor/profile.html` : `${root}student/profile.html`;
+    const settingsHref = user.role === 'admin' ? `${root}admin/settings.html` :
+                         user.role === 'tutor' ? `${root}tutor/profile.html#settings` : `${root}student/settings.html`;
+    const notifHref = user.role === 'admin' ? `${root}admin/settings.html#notifications` :
+                      user.role === 'tutor' ? `${root}tutor/profile.html#notifications` : `${root}student/settings.html#notifications`;
+
+    document.body.innerHTML = `
+      <div class="app-shell ${isCollapsed ? 'sidebar-collapsed' : ''}" id="app-shell">
+        <div class="sidebar-backdrop" onclick="UI.toggleMobileSidebar()"></div>
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <a href="${root}${user.role}/dashboard.html" class="brand-logo">
+              <div class="brand-icon"><i data-lucide="graduation-cap" style="width:20px;height:20px;"></i></div>
+              <span class="brand-text">UniHub</span>
+            </a>
+            <button class="sidebar-toggle-btn" title="Yon panelni yig‘ish" onclick="UI.toggleSidebar()">
+              <i data-lucide="panel-left-close" style="width:17px;height:17px;"></i>
+            </button>
+          </div>
+
+          <div class="sidebar-user-card">
+            ${this.renderAvatar(user)}
+            <div class="sidebar-user-info">
+              <div class="sidebar-user-name">${user.full_name}</div>
+              <span class="sidebar-user-role">${this.roleLabel(user.role)}</span>
+            </div>
+          </div>
+
+          <nav class="sidebar-nav">${navHtml}</nav>
+
+          <div class="sidebar-footer">
+            <button class="logout-btn" onclick="UI.handleLogout()">
+              <i data-lucide="log-out" style="width:18px;height:18px;"></i>
+              <span class="nav-label">Tizimdan chiqish</span>
+            </button>
+          </div>
+        </aside>
+
+        <div class="main-wrapper">
+          <header class="topbar">
+            <div class="topbar-left">
+              <button class="mobile-menu-btn" onclick="UI.toggleMobileSidebar()">
+                <i data-lucide="menu" style="width:20px;height:20px;"></i>
+              </button>
+              <div class="global-search">
+                <i data-lucide="search"></i>
+                <input type="text" id="global-search-input" placeholder="Talaba, guruh, startap yoki so‘rovnoma qidirish..." oninput="UI.handleGlobalSearch(this.value)">
+                <div class="search-results-dropdown" id="global-search-results"></div>
+              </div>
+            </div>
+
+            <div class="topbar-right">
+              <button class="icon-btn" title="Mavzuni almashtirish (Yorug‘ / Tungi)" onclick="UI.toggleTheme()">
+                <i id="theme-icon" data-lucide="${theme === 'dark' ? 'sun' : 'moon'}" style="width:18px;height:18px;"></i>
+              </button>
+
+              <div class="dropdown-wrapper">
+                <button class="icon-btn" title="Bildirishnomalar" onclick="UI.toggleDropdown('notif-dropdown')">
+                  <i data-lucide="bell" style="width:18px;height:18px;"></i>
+                  ${unreadNotifs > 0 ? '<span class="notif-dot"></span>' : ''}
+                </button>
+                <div class="dropdown-menu" id="notif-dropdown" style="min-width:300px;padding:10px;">
+                  <div class="flex-between mb-2" style="padding:0 4px;">
+                    <span class="fw-700 text-sm">Bildirishnomalar (${unreadNotifs})</span>
+                    <button class="text-sm" style="color:var(--primary);font-weight:600;" onclick="UI.markAllNotifsRead()">O‘qilgan deb belgilash</button>
+                  </div>
+                  <div id="topbar-notif-list">
+                    ${db.notifications.filter(n => n.role === 'all' || n.role === user.role).slice(0, 4).map(n => `
+                      <div style="padding:8px 10px;border-radius:8px;background:${n.read ? 'transparent' : 'var(--primary-light)'};margin-bottom:4px;">
+                        <div class="fw-600 text-sm">${n.title}</div>
+                        <div class="text-muted" style="font-size:12px;">${n.text}</div>
+                        <div class="text-muted" style="font-size:11px;margin-top:2px;">${n.time}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <a href="${notifHref}" class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px;">Barchasini ko‘rish</a>
+                </div>
+              </div>
+
+              <div class="dropdown-wrapper">
+                <button class="profile-trigger" onclick="UI.toggleDropdown('profile-dropdown')">
+                  ${this.renderAvatar(user, 'avatar-sm')}
+                  <span class="fw-600 text-sm" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${user.full_name.split(' ')[0]}</span>
+                  <i data-lucide="chevron-down" style="width:15px;height:15px;color:var(--text-secondary);"></i>
+                </button>
+                <div class="dropdown-menu" id="profile-dropdown">
+                  <div style="padding:8px 12px;border-bottom:1px solid var(--border-light);margin-bottom:4px;">
+                    <div class="fw-600 text-sm">${user.full_name}</div>
+                    <div class="text-muted" style="font-size:11.5px;">${this.roleLabel(user.role)}</div>
+                  </div>
+                  <a href="${profileHref}" class="dropdown-item"><i data-lucide="user" style="width:16px;height:16px;"></i> Profil</a>
+                  <a href="${settingsHref}" class="dropdown-item"><i data-lucide="settings" style="width:16px;height:16px;"></i> Sozlamalar</a>
+                  <button class="dropdown-item" style="color:var(--danger);" onclick="UI.handleLogout()"><i data-lucide="log-out" style="width:16px;height:16px;"></i> Chiqish</button>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <main class="page-content">
+            ${contentHtml}
+          </main>
+        </div>
+      </div>
+    `;
+
+    if (window.lucide) lucide.createIcons();
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.dropdown-wrapper')) {
+        document.querySelectorAll('.dropdown-menu.open').forEach(el => el.classList.remove('open'));
+      }
+      if (!e.target.closest('.global-search')) {
+        const res = document.getElementById('global-search-results');
+        if (res) res.classList.remove('open');
+      }
+    });
+  },
+
+  toggleSidebar() {
+    const shell = document.getElementById('app-shell');
+    if (!shell) return;
+    shell.classList.toggle('sidebar-collapsed');
+    localStorage.setItem('unihub_sidebar_collapsed', shell.classList.contains('sidebar-collapsed'));
+  },
+
+  toggleMobileSidebar() {
+    const shell = document.getElementById('app-shell');
+    if (shell) shell.classList.toggle('mobile-open');
+  },
+
+  toggleDropdown(id) {
+    const target = document.getElementById(id);
+    document.querySelectorAll('.dropdown-menu.open').forEach(el => {
+      if (el.id !== id) el.classList.remove('open');
+    });
+    if (target) target.classList.toggle('open');
+  },
+
+  markAllNotifsRead() {
+    const db = Store.get();
+    db.notifications.forEach(n => n.read = true);
+    Store.save(db);
+    this.toast('Barcha bildirishnomalar o‘qilgan deb belgilandi');
+    location.reload();
+  },
+
+  handleLogout() {
+    const csrf = document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1] || '';
+    fetch('/accounts/logout/', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'X-CSRFToken': csrf }
+    }).finally(() => { window.location.href = '/login.html'; });
+  },
+
+  handleGlobalSearch(query) {
+    const box = document.getElementById('global-search-results');
+    if (!box) return;
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      box.classList.remove('open');
+      return;
+    }
+    const db = Store.get();
+    const user = Store.getCurrentUser();
+    const root = this.getRootPath();
+    const results = [];
+
+    db.users.filter(u => u.role === 'student' && u.full_name.toLowerCase().includes(q)).slice(0, 3).forEach(s => {
+      const grp = Store.getGroupById(s.group_id);
+      const href = user.role === 'admin' ? `${root}admin/students.html` :
+                   user.role === 'tutor' ? `${root}tutor/students.html` : `${root}student/feed.html`;
+      results.push({ title: s.full_name, sub: `Talaba • ${grp ? grp.name : ''}`, href });
+    });
+
+    db.groups.filter(g => g.name.toLowerCase().includes(q) || g.direction.toLowerCase().includes(q)).slice(0, 2).forEach(g => {
+      const href = user.role === 'admin' ? `${root}admin/groups.html` :
+                   user.role === 'tutor' ? `${root}tutor/groups.html` : `${root}student/group.html`;
+      results.push({ title: g.name, sub: g.direction, href });
+    });
+
+    db.startups.filter(st => st.title.toLowerCase().includes(q)).slice(0, 2).forEach(st => {
+      const href = user.role === 'student' ? `${root}student/startups.html` :
+                   user.role === 'tutor' ? `${root}tutor/students.html#startups` : `${root}admin/reports.html`;
+      results.push({ title: st.title, sub: 'Startap loyiha', href });
+    });
+
+    if (results.length === 0) {
+      box.innerHTML = `<div style="padding:14px;text-align:center;" class="text-muted text-sm">Hech narsa topilmadi</div>`;
+    } else {
+      box.innerHTML = results.map(r => `
+        <a href="${r.href}" class="search-result-item">
+          <div>
+            <div class="fw-600 text-sm">${r.title}</div>
+            <div class="text-muted" style="font-size:11.5px;">${r.sub}</div>
+          </div>
+          <i data-lucide="arrow-up-right" style="width:15px;height:15px;color:var(--primary);"></i>
+        </a>
+      `).join('');
+    }
+    box.classList.add('open');
+    if (window.lucide) lucide.createIcons();
+  },
+
+  openModal(modalId) {
+    const m = document.getElementById(modalId);
+    if (m) m.classList.add('open');
+  },
+
+  closeModal(modalId) {
+    const m = document.getElementById(modalId);
+    if (m) m.classList.remove('open');
+  },
+
+  readFileAsDataURL(file, callback) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => callback(e.target.result);
+    reader.readAsDataURL(file);
+  }
+};
