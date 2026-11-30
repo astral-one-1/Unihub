@@ -119,11 +119,12 @@ class StudentAccountSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source="user.full_name")
     email = serializers.EmailField(source="user.email", required=False, allow_blank=True)
     phone = serializers.CharField(source="user.phone", required=False, allow_blank=True)
+    avatar_border_color = serializers.CharField(source="user.avatar_border_color", read_only=True)
 
     class Meta:
         model = StudentProfile
         fields = (
-            "id", "username", "password", "full_name", "email", "phone",
+            "id", "username", "password", "full_name", "email", "phone", "avatar_border_color",
             "group", "student_number", "course", "gpa", "skills",
             "achievements", "is_group_leader", "enrollment_date",
         )
@@ -245,13 +246,14 @@ class TutorAccountSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source="user.full_name")
     email = serializers.EmailField(source="user.email", required=False, allow_blank=True)
     phone = serializers.CharField(source="user.phone", required=False, allow_blank=True)
+    avatar_border_color = serializers.CharField(source="user.avatar_border_color", read_only=True)
     password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
     status = serializers.SerializerMethodField()
     is_active = serializers.BooleanField(source="user.is_active", write_only=True, required=False)
 
     class Meta:
         model = TutorProfile
-        fields = ("id", "username", "full_name", "email", "phone", "position", "password", "status", "is_active")
+        fields = ("id", "username", "full_name", "email", "phone", "avatar_border_color", "position", "password", "status", "is_active")
 
     def get_status(self, obj):
         return "active" if obj.user.is_active else "inactive"
