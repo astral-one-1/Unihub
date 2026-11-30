@@ -521,42 +521,8 @@ const TutorApp = {
   },
 
   runDemoImport() {
-    const db = Store.get();
-    const gid = document.getElementById('import-group').value;
-    const grp = Store.getGroupById(gid);
-    const sample = [
-      { name: 'Yusupov Kamronbek', idnum: 'ID-2026-10918', gpa: 4.6 },
-      { name: 'Sobirova Dilnoza', idnum: 'ID-2026-10919', gpa: 4.8 }
-    ];
-    sample.forEach((s, idx) => {
-      db.users.push({
-        id: 'stu-' + (Date.now() + idx),
-        username: 'import' + (Date.now() % 1000) + idx,
-        password: '123',
-        role: 'student',
-        full_name: s.name,
-        student_id_num: s.idnum,
-        faculty: 'Sun’iy intellekt va raqamli texnologiyalar',
-        direction: grp ? grp.direction : 'Dasturiy injiniring',
-        group_id: gid,
-        course: grp ? grp.course : 1,
-        gpa: s.gpa,
-        phone: '+998 90 444 55 66',
-        email: 'import@unihub.uz',
-        avatar: '',
-        online: false,
-        bio: 'Excel/CSV orqali import qilingan talaba.',
-        skills: [],
-        achievements: [],
-        following: []
-      });
-    });
-    Store.save(db);
-    UI.closeModal('import-modal');
-    UI.toast('2 nafar talaba muvaffaqiyatli import qilindi');
-    this.renderStudents();
+    UI.toast('Demo import backendga ulanmagan. Haqiqiy akkaunt yaratish uchun “Yangi talaba” bo‘limidan foydalaning.', 'warning');
   },
-
   renderSurveys() {
     const db = Store.get();
     const mySurveys = db.surveys.filter(s => s.tutor_id === this.user.id);
