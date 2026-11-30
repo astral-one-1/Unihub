@@ -1071,6 +1071,7 @@ const TutorApp = {
           <div><span class="text-muted text-sm">Fakultet</span><div class="fw-600">${user.faculty || '-'}</div></div>
         </div>
       </div>
+      ${UI.renderAvatarColorPicker(user)}
       <div class="card mt-3">
         <div class="card-header"><span class="card-title">Biriktirilgan guruhlar (${groups.length})</span></div>
         ${groups.length ? groups.map(group => `<div class="flex-between" style="padding:10px 0;border-bottom:1px solid var(--border-light);"><b>${group.name}</b><span class="text-muted text-sm">${group.direction || ''}</span></div>`).join('') : '<p class="text-muted">Sizga hali guruh biriktirilmagan.</p>'}
