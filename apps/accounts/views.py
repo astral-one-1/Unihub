@@ -23,6 +23,7 @@ def frontend_user_payload(user):
         "email": user.email,
         "phone": user.phone,
         "avatar": user.avatar.url if user.avatar else "",
+        "avatar_border_color": user.avatar_border_color,
         "status": "active" if user.is_active else "inactive",
     }
     if user.role == "student":
@@ -91,3 +92,26 @@ def logout_view(request):
 @login_required
 def me_view(request):
     return JsonResponse(frontend_user_payload(request.user))
+
+
+AVATAR_BORDER_COLORS = {
+    "#FF1744", "#F50057", "#D500F9", "#651FFF", "#3D5AFE",
+    "#2979FF", "#00B0FF", "#00E5FF", "#00BFA5", "#00E676",
+    "#76FF03", "#C6FF00", "#FFEA00", "#FFC400", "#FF9100",
+    "#FF3D00", "#FF6D00", "#AEEA00", "#E040FB", "#7C4DFF",
+}
+
+@login_required
+@require_POST
+def avatar_color_view(request):
+    import json
+    try:
+        payload = json.loads(request.body or "{}")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"detail": "Noto‘g‘ri JSON ma’lumot."}, status=400)
+    color = str(payload.get("color", "")).upper()
+    if color and color not in AVATAR_BORDER_COLORS:
+        return JsonResponse({"detail": "Ruxsat etilmagan rang."}, status=400)
+    request.user.avatar_border_color = color
+    request.user.save(update_fields=["avatar_border_color"])
+    return JsonResponse({"avatar_border_color": color})
