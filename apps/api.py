@@ -81,7 +81,38 @@ def build_viewset(model, admin_only=False):
 FacultyViewSet=build_viewset(Faculty,True)
 DepartmentViewSet=build_viewset(Department,True)
 DirectionViewSet=build_viewset(Direction,True)
-StudentGroupViewSet=build_viewset(StudentGroup,True)
+class StudentGroupViewSet(ScopedViewSet):
+    serializer_class = serializer_for(StudentGroup)
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = StudentGroup.objects.select_related(
+            "direction",
+            "direction__department",
+            "direction__department__faculty",
+        )
+
+        # Administratorlar barcha guruhlarni ko'radi.
+        if user.is_superuser or user.role == "admin":
+            return queryset
+
+        # Tyutor faqat o'ziga biriktirilgan guruhlarni ko'radi.
+        if user.role == "tutor":
+            return queryset.filter(
+                tutor_assignments__tutor__user=user
+            ).distinct()
+
+        # Boshqa rollarga guruhlar ro'yxati berilmaydi.
+        return StudentGroup.objects.none()
+
+    def get_permissions(self):
+        # O'qish: autentifikatsiyadan o'tgan foydalanuvchi,
+        # lekin queryset faqat ruxsat etilgan guruhlarni qaytaradi.
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsAuthenticated()]
+
+        # Yaratish/o'zgartirish/o'chirish faqat administratorga.
+        return [IsAuthenticated(), IsUniHubAdmin()]
 StudentProfileViewSet=build_viewset(StudentProfile)
 class TutorAccountSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(read_only=True)
