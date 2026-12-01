@@ -205,6 +205,9 @@ class SubmissionSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         request = self.context.get("request")
         if request and request.method == "POST":
+            # Talaba yuborayotgan javobning holati va tyutor izohini o'zi belgilay olmaydi.
+            attrs.pop("status", None)
+            attrs.pop("tutor_comment", None)
             survey = attrs.get("survey")
             if not survey or survey.status != Survey.Status.PUBLISHED:
                 raise serializers.ValidationError({"survey": "Bu so‘rovnoma hozir ochiq emas."})
