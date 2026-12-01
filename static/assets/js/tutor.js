@@ -557,6 +557,7 @@ const TutorApp = {
     UI.toast('Demo import backendga ulanmagan. Haqiqiy akkaunt yaratish uchun “Yangi talaba” bo‘limidan foydalaning.', 'warning');
   },
   renderSurveys() {
+    const db = Store.get();
     const mySurveys = this.backendSurveys || [];
     const myGroups = this.getMyGroups();
 
@@ -773,7 +774,7 @@ const TutorApp = {
   },
 
   previewSurvey(srvId) {
-    const srv = Store.get().surveys.find(s => s.id === srvId);
+    const srv = (this.backendSurveys || []).find(s => String(s.id) === String(srvId));
     if (srv) this.renderFormPreview(srv.title, srv.description, srv.questions);
   },
 
