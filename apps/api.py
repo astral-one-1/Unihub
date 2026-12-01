@@ -105,9 +105,8 @@ class SurveySerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         questions = validated_data.pop("questions", [])
-        survey = Survey.objects.create(
-            created_by=self.context["request"].user, **validated_data
-        )
+        creator = validated_data.pop("created_by", self.context["request"].user)
+        survey = Survey.objects.create(created_by=creator, **validated_data)
         for index, question in enumerate(questions):
             Question.objects.create(
                 survey=survey, order=question.get("order", index), **{
