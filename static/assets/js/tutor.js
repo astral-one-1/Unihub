@@ -114,7 +114,7 @@ const TutorApp = {
     const myGroups = this.getMyGroups();
     const myStudents = this.getMyStudents();
     const mySurveys = this.backendSurveys || [];
-    const myApps = db.applications.filter(a => mySurveys.some(s => s.id === a.survey_id));
+    const myApps = this.backendSubmissions || [];
     const pendingApps = myApps.filter(a => a.status === 'pending');
 
     const html = `
@@ -159,13 +159,11 @@ const TutorApp = {
               <thead><tr><th>Talaba</th><th>Guruh</th><th>So‘rovnoma</th><th>Holat</th></tr></thead>
               <tbody>
                 ${myApps.slice(0, 5).map(a => {
-                  const st = Store.getUserById(a.student_id);
-                  const grp = st ? Store.getGroupById(st.group_id) : null;
-                  const srv = db.surveys.find(s => s.id === a.survey_id);
+                  const srv = mySurveys.find(s => String(s.id) === String(a.survey_id));
                   return `
                     <tr>
-                      <td class="fw-600">${st ? st.full_name : '-'}</td>
-                      <td><span class="badge badge-primary">${grp ? grp.name : '-'}</span></td>
+                      <td class="fw-600">${a.student_name || '-'}</td>
+                      <td><span class="badge badge-primary">${a.group_name || '-'}</span></td>
                       <td>${srv ? srv.title : '-'}</td>
                       <td>${UI.statusBadge(a.status)}</td>
                     </tr>
