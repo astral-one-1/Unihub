@@ -1,7 +1,36 @@
 const StudentApp = {
-  init(page) {
+  async init(page) {
     this.user = UI.requireAuth('student');
     if (!this.user) return;
+    if (page === 'surveys') {
+      try {
+        const [surveysResponse, submissionsResponse] = await Promise.all([
+          UniHubAPI.get('surveys/'), UniHubAPI.get('submissions/')
+        ]);
+        const surveys = Array.isArray(surveysResponse) ? surveysResponse : (surveysResponse.results || []);
+        const submissions = Array.isArray(submissionsResponse) ? submissionsResponse : (submissionsResponse.results || []);
+        this.backendSurveys = surveys.map(survey => ({
+          ...survey, id: String(survey.id),
+          target_groups: (survey.target_groups || []).map(id => String(id)),
+          deadline: survey.ends_at ? survey.ends_at.slice(0, 10) : '',
+          questions: (survey.questions || []).map(question => ({
+            ...question, id: String(question.id), type: question.kind
+          }))
+        }));
+        this.backendSubmissions = submissions.map(item => ({
+          ...item, id: String(item.id), survey_id: String(item.survey),
+          answers: Object.fromEntries((item.answers || []).map(answer => [
+            String(answer.question), answer.json_value !== null && answer.json_value !== undefined
+              ? answer.json_value : answer.text_value
+          ]))
+        }));
+      } catch (error) {
+        console.error('So‘rovnomalarni backenddan yuklashda xatolik:', error);
+        this.backendSurveys = [];
+        this.backendSubmissions = [];
+        UI.toast('So‘rovnomalarni yuklab bo‘lmadi: ' + error.message, 'error');
+      }
+    }
     const routes = {
       dashboard: () => this.renderDashboard(),
       profile: () => this.renderProfile(),
@@ -236,9 +265,10 @@ const StudentApp = {
   },
 
   renderSurveys() {
-    const db = Store.get();
-    const available = db.surveys.filter(s => s.status === 'published' && s.target_groups.includes(this.user.group_id));
-    const myApps = db.applications.filter(a => a.student_id === this.user.id);
+    const available = (this.backendSurveys || []).filter(s =>
+      s.status === 'published' && s.target_groups.includes(String(this.user.group_id))
+    );
+    const myApps = this.backendSubmissions || [];
 
     const html = `
       <div class="page-header">
@@ -250,7 +280,7 @@ const StudentApp = {
 
       <div class="grid-2 mb-3">
         ${available.map(srv => {
-          const existing = myApps.find(a => a.survey_id === srv.id);
+          const existing = myApps.find(a => String(a.survey_id) === String(srv.id));
           return `
             <div class="card">
               <div class="flex-between mb-2">
@@ -279,7 +309,7 @@ const StudentApp = {
             <thead><tr><th>So‘rovnoma</th><th>Topshirilgan sana</th><th>Holat</th><th>Tyutor izohi</th></tr></thead>
             <tbody>
               ${myApps.map(a => {
-                const srv = db.surveys.find(s => s.id === a.survey_id);
+                const srv = available.find(s => String(s.id) === String(a.survey_id)) || (this.backendSurveys || []).find(s => String(s.id) === String(a.survey_id));
                 return `
                   <tr>
                     <td class="fw-600">${srv ? srv.title : '-'}</td>
@@ -314,47 +344,65 @@ const StudentApp = {
   },
 
   openApplyModal(srvId) {
-    const srv = Store.get().surveys.find(s => s.id === srvId);
+    const srv = (this.backendSurveys || []).find(survey => String(survey.id) === String(srvId));
     if (!srv) return;
-    this.activeApplySurveyId = srvId;
+    this.activeApplySurveyId = String(srvId);
     document.getElementById('apply-title').textContent = srv.title;
-    document.getElementById('apply-body').innerHTML = srv.questions.map((q, i) => `
-      <div class="form-group">
-        <label class="form-label">${i + 1}. ${q.label}</label>
-        ${q.type === 'long_text' || q.type === 'bio' ? `<textarea name="${q.id}" class="form-control"></textarea>` :
-          q.type === 'dropdown' ? `<select name="${q.id}" class="form-control">${(q.options || []).map(o => `<option value="${o}">${o}</option>`).join('')}</select>` :
-          q.type === 'yes_no' ? `<select name="${q.id}" class="form-control"><option value="Ha">Ha</option><option value="Yo‘q">Yo‘q</option></select>` :
-          q.type === 'date' ? `<input type="date" name="${q.id}" class="form-control">` :
-          q.type === 'file_upload' || q.type === 'image_upload' ? `<input type="text" name="${q.id}" class="form-control" placeholder="Fayl nomi (masalan: sertifikat.pdf)">` :
-          `<input type="text" name="${q.id}" class="form-control" required>`}
-      </div>
-    `).join('');
+    document.getElementById('apply-body').innerHTML = srv.questions.map((q, i) => {
+      const required = q.required ? 'required' : '';
+      let control = '';
+      if (q.type === 'long_text' || q.type === 'bio') {
+        control = `<textarea name="${q.id}" class="form-control" ${required}></textarea>`;
+      } else if (q.type === 'dropdown' || q.type === 'single_choice') {
+        control = `<select name="${q.id}" class="form-control" ${required}><option value="">Tanlang</option>${(q.options || []).map(o => `<option value="${o}">${o}</option>`).join('')}</select>`;
+      } else if (q.type === 'multiple_choice') {
+        control = (q.options || []).map(o => `<label class="flex-center" style="justify-content:flex-start;gap:8px;margin:6px 0;"><input type="checkbox" name="q-${q.id}" value="${o}"> ${o}</label>`).join('');
+      } else if (q.type === 'yes_no') {
+        control = `<select name="${q.id}" class="form-control" ${required}><option value="">Tanlang</option><option value="Ha">Ha</option><option value="Yo‘q">Yo‘q</option></select>`;
+      } else if (q.type === 'date') {
+        control = `<input type="date" name="${q.id}" class="form-control" ${required}>`;
+      } else {
+        control = `<input type="text" name="${q.id}" class="form-control" placeholder="${q.type === 'file_upload' || q.type === 'image_upload' ? 'Fayl nomi yoki havolasi' : 'Javobingiz'}" ${required}>`;
+      }
+      return `<div class="form-group"><label class="form-label">${i + 1}. ${q.label}</label>${control}</div>`;
+    }).join('');
     UI.openModal('apply-modal');
   },
 
-  submitApplication(e) {
+  async submitApplication(e) {
     e.preventDefault();
-    const db = Store.get();
-    const srv = db.surveys.find(s => s.id === this.activeApplySurveyId);
-    const fd = new FormData(e.target);
-    const answers = {};
-    srv.questions.forEach(q => {
-      answers[q.id] = fd.get(q.id) || '';
+    const survey = (this.backendSurveys || []).find(item => String(item.id) === String(this.activeApplySurveyId));
+    if (!survey) return;
+    const formData = new FormData(e.target);
+    const answers = survey.questions.map(question => {
+      const value = question.type === 'multiple_choice'
+        ? formData.getAll('q-' + question.id)
+        : (formData.get(question.id) || '');
+      return {
+        question: Number(question.id),
+        text_value: Array.isArray(value) ? '' : String(value),
+        json_value: Array.isArray(value) ? value : null
+      };
     });
-    db.applications.unshift({
-      id: 'app-' + Date.now(),
-      survey_id: srv.id,
-      student_id: this.user.id,
-      submitted_at: '2026-11-28 14:45',
-      status: 'pending',
-      tutor_comment: '',
-      answers
-    });
-    Store.save(db);
-    Store.logActivity(this.user.full_name, `“${srv.title}” so‘rovnomasiga ariza yubordi`);
-    UI.closeModal('apply-modal');
-    UI.toast('Arizangiz tyutorga muvaffaqiyatli yuborildi!');
-    this.renderSurveys();
+    try {
+      await UniHubAPI.post('submissions/', { survey: Number(survey.id), answers });
+      const response = await UniHubAPI.get('submissions/');
+      const submissions = Array.isArray(response) ? response : (response.results || []);
+      this.backendSubmissions = submissions.map(item => ({
+        ...item, id: String(item.id), survey_id: String(item.survey),
+        answers: Object.fromEntries((item.answers || []).map(answer => [
+          String(answer.question), answer.json_value !== null && answer.json_value !== undefined
+            ? answer.json_value : answer.text_value
+        ]))
+      }));
+      Store.logActivity(this.user.full_name, `“${survey.title}” so‘rovnomasiga javob yubordi`);
+      UI.closeModal('apply-modal');
+      UI.toast('Javobingiz umumiy bazaga saqlandi va tyutorga yuborildi!');
+      this.renderSurveys();
+    } catch (error) {
+      console.error('Javob yuborishda xatolik:', error);
+      UI.toast('Javob yuborilmadi: ' + error.message, 'error');
+    }
   },
 
   renderSocial() {
