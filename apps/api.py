@@ -78,6 +78,200 @@ def build_viewset(model, admin_only=False):
         "permission_classes":permission,
     })
 
+
+class SurveyQuestionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Question
+        fields = ("id", "label", "kind", "options", "required", "order")
+        read_only_fields = ("id",)
+
+
+class SurveySerializer(serializers.ModelSerializer):
+    questions = SurveyQuestionSerializer(many=True, required=False)
+    target_groups = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=StudentGroup.objects.all(), required=False
+    )
+    created_by = serializers.PrimaryKeyRelatedField(read_only=True)
+
+    class Meta:
+        model = Survey
+        fields = (
+            "id", "title", "description", "category", "created_by",
+            "target_groups", "status", "allow_edit_response", "starts_at",
+            "ends_at", "created_at", "questions",
+        )
+        read_only_fields = ("id", "created_by", "created_at")
+
+    @transaction.atomic
+    def create(self, validated_data):
+        questions = validated_data.pop("questions", [])
+        survey = Survey.objects.create(
+            created_by=self.context["request"].user, **validated_data
+        )
+        for index, question in enumerate(questions):
+            Question.objects.create(
+                survey=survey, order=question.get("order", index), **{
+                    key: value for key, value in question.items() if key != "order"
+                }
+            )
+        return survey
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        questions = validated_data.pop("questions", None)
+        instance = super().update(instance, validated_data)
+        if questions is not None:
+            instance.questions.all().delete()
+            for index, question in enumerate(questions):
+                Question.objects.create(
+                    survey=instance, order=question.get("order", index), **{
+                        key: value for key, value in question.items() if key != "order"
+                    }
+                )
+        return instance
+
+
+class SurveyViewSet(viewsets.ModelViewSet):
+    serializer_class = SurveySerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = Survey.objects.prefetch_related("questions", "target_groups").select_related("created_by")
+        if user.is_superuser or user.role == "admin":
+            return queryset
+        if user.role == "tutor":
+            return queryset.filter(created_by=user)
+        if user.role == "student":
+            try:
+                group_id = user.student_profile.group_id
+            except Exception:
+                return Survey.objects.none()
+            return queryset.filter(status=Survey.Status.PUBLISHED, target_groups__id=group_id).distinct()
+        return Survey.objects.none()
+
+    def get_permissions(self):
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsAuthenticated()]
+        user = self.request.user
+        if user.is_superuser or user.role == "admin" or user.role == "tutor":
+            return [IsAuthenticated()]
+        return [DenyAll()]
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.role == "tutor":
+            allowed = set(user_managed_group_ids(user) or [])
+            selected = {group.pk for group in serializer.validated_data.get("target_groups", [])}
+            if not selected or not selected.issubset(allowed):
+                from rest_framework.exceptions import PermissionDenied
+                raise PermissionDenied("So‘rovnoma faqat sizga biriktirilgan guruhlarga yuborilishi mumkin.")
+        serializer.save(created_by=user)
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        if user.role == "tutor" and serializer.instance.created_by_id != user.id:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Siz faqat o‘zingiz yaratgan so‘rovnomani tahrirlay olasiz.")
+        serializer.save()
+
+
+class SubmissionAnswerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Answer
+        fields = ("id", "question", "text_value", "json_value")
+        read_only_fields = ("id",)
+
+
+class SubmissionSerializer(serializers.ModelSerializer):
+    answers = SubmissionAnswerSerializer(many=True, required=False)
+    student_name = serializers.CharField(source="student.user.full_name", read_only=True)
+    student_username = serializers.CharField(source="student.user.username", read_only=True)
+    group_name = serializers.CharField(source="student.group.name", read_only=True)
+    survey_title = serializers.CharField(source="survey.title", read_only=True)
+
+    class Meta:
+        model = Submission
+        fields = (
+            "id", "survey", "survey_title", "student", "student_name",
+            "student_username", "group_name", "submitted_at", "status",
+            "tutor_comment", "answers",
+        )
+        read_only_fields = (
+            "id", "student", "student_name", "student_username",
+            "group_name", "survey_title", "submitted_at",
+        )
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        if request and request.method == "POST":
+            survey = attrs.get("survey")
+            if not survey or survey.status != Survey.Status.PUBLISHED:
+                raise serializers.ValidationError({"survey": "Bu so‘rovnoma hozir ochiq emas."})
+            try:
+                student = request.user.student_profile
+            except Exception:
+                raise serializers.ValidationError("Talaba profili topilmadi.")
+            if not survey.target_groups.filter(pk=student.group_id).exists():
+                raise serializers.ValidationError({"survey": "Bu so‘rovnoma sizning guruhingiz uchun emas."})
+            if Submission.objects.filter(survey=survey, student=student).exists():
+                raise serializers.ValidationError({"survey": "Siz bu so‘rovnomaga avval javob yuborgansiz."})
+            question_ids = set(survey.questions.values_list("id", flat=True))
+            for answer in attrs.get("answers", []):
+                if answer["question"].id not in question_ids:
+                    raise serializers.ValidationError({"answers": "Javobda boshqa so‘rovnoma savoli ko‘rsatilgan."})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        answers = validated_data.pop("answers", [])
+        student = self.context["request"].user.student_profile
+        submission = Submission.objects.create(student=student, **validated_data)
+        for answer in answers:
+            Answer.objects.create(submission=submission, **answer)
+        return submission
+
+
+class SubmissionViewSet(viewsets.ModelViewSet):
+    serializer_class = SubmissionSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = Submission.objects.select_related(
+            "survey", "student", "student__user", "student__group"
+        ).prefetch_related("answers", "survey__questions")
+        if user.is_superuser or user.role == "admin":
+            return queryset
+        if user.role == "tutor":
+            return queryset.filter(survey__created_by=user)
+        if user.role == "student":
+            try:
+                return queryset.filter(student=user.student_profile)
+            except Exception:
+                return Submission.objects.none()
+        return Submission.objects.none()
+
+    def get_permissions(self):
+        user = self.request.user
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsAuthenticated()]
+        if self.request.method == "POST" and user.role == "student":
+            return [IsAuthenticated()]
+        if self.request.method in ("PATCH", "PUT") and (
+            user.is_superuser or user.role in ("admin", "tutor")
+        ):
+            return [IsAuthenticated()]
+        return [DenyAll()]
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        if user.role == "tutor" and serializer.instance.survey.created_by_id != user.id:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Siz faqat o‘zingizning so‘rovnomangiz javoblarini ko‘ra olasiz.")
+        serializer.save()
+
+
 FacultyViewSet=build_viewset(Faculty,True)
 DepartmentViewSet=build_viewset(Department,True)
 DirectionViewSet=build_viewset(Direction,True)
@@ -315,9 +509,7 @@ class TutorProfileViewSet(viewsets.ModelViewSet):
     serializer_class = TutorAccountSerializer
     permission_classes = [IsAuthenticated, IsUniHubAdmin]
 TutorGroupViewSet=build_viewset(TutorGroup,True)
-SurveyViewSet=build_viewset(Survey)
 QuestionViewSet=build_viewset(Question)
-SubmissionViewSet=build_viewset(Submission)
 AnswerViewSet=build_viewset(Answer)
 ApplicationViewSet=build_viewset(Application)
 StartupProjectViewSet=build_viewset(StartupProject)
