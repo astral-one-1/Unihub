@@ -14,11 +14,22 @@ const AdminApp = {
     (routes[page] || routes.dashboard)();
   },
 
-  renderDashboard() {
+  async renderDashboard() {
     const db = Store.get();
     const students = db.users.filter(u => u.role === 'student');
     const tutors = db.users.filter(u => u.role === 'tutor');
-    const activeSurveys = db.surveys.filter(s => s.status === 'published');
+    let sharedSurveys = [];
+    let sharedSubmissions = [];
+    try {
+      const [surveyResponse, submissionResponse] = await Promise.all([
+        UniHubAPI.get('surveys/'), UniHubAPI.get('submissions/')
+      ]);
+      sharedSurveys = Array.isArray(surveyResponse) ? surveyResponse : (surveyResponse.results || []);
+      sharedSubmissions = Array.isArray(submissionResponse) ? submissionResponse : (submissionResponse.results || []);
+    } catch (error) {
+      console.error('Umumiy so‘rovnomalarni yuklashda xatolik:', error);
+    }
+    const activeSurveys = sharedSurveys.filter(s => s.status === 'published');
 
     const html = `
       <div class="page-header">
@@ -61,7 +72,7 @@ const AdminApp = {
           <div>
             <div class="stat-label">Faol so‘rovnomalar</div>
             <div class="stat-value">${activeSurveys.length}</div>
-            <div class="stat-meta">${db.applications.length} ta ariza kelib tushgan</div>
+            <div class="stat-meta">${sharedSubmissions.length} ta javob kelib tushgan</div>
           </div>
           <div class="stat-icon warning"><i data-lucide="clipboard-list"></i></div>
         </div>
@@ -73,6 +84,25 @@ const AdminApp = {
           </div>
           <div class="stat-icon"><i data-lucide="rocket"></i></div>
         </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header">
+          <span class="card-title">Tyutorlar yuborgan so‘rovnomalar</span>
+          <span class="badge badge-primary">${sharedSurveys.length} ta</span>
+        </div>
+        ${sharedSurveys.length ? `
+          <div class="table-wrap"><table>
+            <thead><tr><th>So‘rovnoma</th><th>Holat</th><th>Maqsadli guruhlar ID</th><th>Javoblar</th></tr></thead>
+            <tbody>${sharedSurveys.map(survey => `
+              <tr>
+                <td class="fw-600">${survey.title}</td>
+                <td>${UI.statusBadge(survey.status)}</td>
+                <td>${(survey.target_groups || []).join(', ') || '—'}</td>
+                <td>${sharedSubmissions.filter(item => String(item.survey) === String(survey.id)).length}</td>
+              </tr>`).join('')}</tbody>
+          </table></div>
+        ` : '<p class="text-muted text-sm">Hozircha umumiy bazada so‘rovnoma yo‘q.</p>'}
       </div>
 
       <div class="grid-main-side">
