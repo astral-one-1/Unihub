@@ -2,7 +2,7 @@ const StudentApp = {
   async init(page) {
     this.user = UI.requireAuth('student');
     if (!this.user) return;
-    {
+    if (page === 'surveys' || page === 'dashboard') {
       try {
         const [surveysResponse, submissionsResponse] = await Promise.all([
           UniHubAPI.get('surveys/'), UniHubAPI.get('submissions/')
