@@ -2,6 +2,8 @@ const TutorApp = {
   builderQuestions: [],
   backendGroups: [],
   backendStudents: [],
+  backendSurveys: [],
+  backendSubmissions: [],
 
   async init(page) {
     this.user = UI.requireAuth('tutor');
@@ -13,9 +15,11 @@ const TutorApp = {
       this.user = { ...this.user, ...me };
 
       // Backenddan guruhlar ro'yxatini olish
-      const [groupsResponse, studentsResponse] = await Promise.all([
+      const [groupsResponse, studentsResponse, surveysResponse, submissionsResponse] = await Promise.all([
         UniHubAPI.get('groups/'),
-        UniHubAPI.get('students/')
+        UniHubAPI.get('students/'),
+        UniHubAPI.get('surveys/'),
+        UniHubAPI.get('submissions/')
       ]);
 
       const groups = Array.isArray(groupsResponse) ? groupsResponse : (groupsResponse.results || []);
@@ -48,10 +52,39 @@ const TutorApp = {
         username: student.username
       }));
 
+      const surveys = Array.isArray(surveysResponse) ? surveysResponse : (surveysResponse.results || []);
+      this.backendSurveys = surveys.map(survey => ({
+        ...survey,
+        id: String(survey.id),
+        tutor_id: String(survey.created_by),
+        target_groups: (survey.target_groups || []).map(id => String(id)),
+        deadline: survey.ends_at ? survey.ends_at.slice(0, 10) : '',
+        questions: (survey.questions || []).map(question => ({
+          ...question, id: String(question.id), type: question.kind
+        }))
+      }));
+
+      const submissions = Array.isArray(submissionsResponse) ? submissionsResponse : (submissionsResponse.results || []);
+      this.backendSubmissions = submissions.map(item => ({
+        ...item,
+        id: String(item.id),
+        survey_id: String(item.survey),
+        student_id: String(item.student),
+        submitted_at: item.submitted_at,
+        student_name: item.student_name || '',
+        group_name: item.group_name || '',
+        answers: Object.fromEntries((item.answers || []).map(answer => [
+          String(answer.question), answer.json_value !== null && answer.json_value !== undefined
+            ? answer.json_value : answer.text_value
+        ]))
+      }));
+
     } catch (error) {
       console.error('Tyutor ma’lumotlarini yuklashda xatolik:', error);
       UI.toast('Guruhlarni backenddan yuklab bo‘lmadi', 'error');
       this.backendGroups = [];
+      this.backendSurveys = [];
+      this.backendSubmissions = [];
     }
 
     const routes = {
@@ -80,7 +113,7 @@ const TutorApp = {
     const db = Store.get();
     const myGroups = this.getMyGroups();
     const myStudents = this.getMyStudents();
-    const mySurveys = db.surveys.filter(s => s.tutor_id === this.user.id);
+    const mySurveys = this.backendSurveys || [];
     const myApps = db.applications.filter(a => mySurveys.some(s => s.id === a.survey_id));
     const pendingApps = myApps.filter(a => a.status === 'pending');
 
@@ -524,8 +557,7 @@ const TutorApp = {
     UI.toast('Demo import backendga ulanmagan. Haqiqiy akkaunt yaratish uchun “Yangi talaba” bo‘limidan foydalaning.', 'warning');
   },
   renderSurveys() {
-    const db = Store.get();
-    const mySurveys = db.surveys.filter(s => s.tutor_id === this.user.id);
+    const mySurveys = this.backendSurveys || [];
     const myGroups = this.getMyGroups();
 
     if (this.builderQuestions.length === 0) {
@@ -556,7 +588,7 @@ const TutorApp = {
 
       <div class="grid-2">
         ${mySurveys.map(srv => {
-          const appsCount = db.applications.filter(a => a.survey_id === srv.id).length;
+          const appsCount = this.backendSubmissions.filter(a => a.survey_id === srv.id).length;
           return `
             <div class="card">
               <div class="flex-between mb-2">
@@ -566,7 +598,7 @@ const TutorApp = {
               <h3 style="font-size:16.5px;font-weight:700;">${srv.title}</h3>
               <p class="text-muted text-sm mt-1 mb-3">${srv.description}</p>
               <div class="text-sm text-muted mb-3">
-                Guruhlar: <b>${srv.target_groups.map(gid => Store.getGroupById(gid)?.name).join(', ')}</b> • Muddat: <b>${srv.deadline}</b> • Savollar: <b>${srv.questions.length} ta</b>
+                Guruhlar: <b>${srv.target_groups.map(gid => this.getMyGroups().find(g => String(g.id) === String(gid))?.name).join(', ')}</b> • Muddat: <b>${srv.deadline}</b> • Savollar: <b>${srv.questions.length} ta</b>
               </div>
               <div class="flex-between">
                 <span class="fw-700 text-sm">${appsCount} ta ariza</span>
@@ -764,43 +796,77 @@ const TutorApp = {
     UI.openModal('preview-modal');
   },
 
-  publishSurvey(e) {
-    e.preventDefault();
-    const db = Store.get();
-    const checkedGroups = Array.from(document.querySelectorAll('input[name="target-grp"]:checked')).map(c => c.value);
-    const title = document.getElementById('srv-title').value.trim();
-    db.surveys.unshift({
-      id: 'srv-' + Date.now(),
-      title,
-      description: document.getElementById('srv-desc').value.trim(),
-      category: document.getElementById('srv-category').value,
-      tutor_id: this.user.id,
-      target_groups: checkedGroups.length ? checkedGroups : this.getMyGroups().map(g => g.id),
-      deadline: document.getElementById('srv-deadline').value,
-      status: 'published',
-      created_at: '2026-11-28',
-      questions: JSON.parse(JSON.stringify(this.builderQuestions))
-    });
-    Store.save(db);
-    Store.logActivity(this.user.full_name, `Yangi so‘rovnoma e’lon qildi: ${title}`);
-    UI.closeModal('builder-modal');
-    UI.toast('So‘rovnoma muvaffaqiyatli nashr qilindi!');
-    this.renderSurveys();
+  async refreshSurveyData() {
+    const [surveysResponse, submissionsResponse] = await Promise.all([
+      UniHubAPI.get('surveys/'), UniHubAPI.get('submissions/')
+    ]);
+    const surveys = Array.isArray(surveysResponse) ? surveysResponse : (surveysResponse.results || []);
+    const submissions = Array.isArray(submissionsResponse) ? submissionsResponse : (submissionsResponse.results || []);
+    this.backendSurveys = surveys.map(survey => ({
+      ...survey, id: String(survey.id), tutor_id: String(survey.created_by),
+      target_groups: (survey.target_groups || []).map(id => String(id)),
+      deadline: survey.ends_at ? survey.ends_at.slice(0, 10) : '',
+      questions: (survey.questions || []).map(question => ({ ...question, id: String(question.id), type: question.kind }))
+    }));
+    this.backendSubmissions = submissions.map(item => ({
+      ...item, id: String(item.id), survey_id: String(item.survey), student_id: String(item.student),
+      answers: Object.fromEntries((item.answers || []).map(answer => [
+        String(answer.question), answer.json_value !== null && answer.json_value !== undefined ? answer.json_value : answer.text_value
+      ]))
+    }));
   },
 
-  toggleSurveyStatus(id) {
-    const db = Store.get();
-    const s = db.surveys.find(x => x.id === id);
-    if (s) s.status = s.status === 'published' ? 'closed' : 'published';
-    Store.save(db);
-    UI.toast('So‘rovnoma holati yangilandi');
-    this.renderSurveys();
+  async publishSurvey(e) {
+    e.preventDefault();
+    const checkedGroups = Array.from(document.querySelectorAll('input[name="target-grp"]:checked')).map(c => Number(c.value));
+    const title = document.getElementById('srv-title').value.trim();
+    const deadline = document.getElementById('srv-deadline').value;
+    const questions = this.builderQuestions.map((question, index) => ({
+      label: question.label,
+      kind: question.type,
+      options: question.options || [],
+      required: Boolean(question.required),
+      order: index
+    }));
+    try {
+      await UniHubAPI.post('surveys/', {
+        title,
+        description: document.getElementById('srv-desc').value.trim(),
+        category: document.getElementById('srv-category').value,
+        target_groups: checkedGroups.length ? checkedGroups : this.getMyGroups().map(group => Number(group.id)),
+        status: 'published',
+        ends_at: deadline ? deadline + 'T23:59:59' : null,
+        questions
+      });
+      await this.refreshSurveyData();
+      Store.logActivity(this.user.full_name, `Yangi so‘rovnoma e’lon qildi: ${title}`);
+      UI.closeModal('builder-modal');
+      UI.toast('So‘rovnoma umumiy bazaga saqlandi va e’lon qilindi!');
+      this.renderSurveys();
+    } catch (error) {
+      console.error('So‘rovnomani saqlashda xatolik:', error);
+      UI.toast('So‘rovnoma saqlanmadi: ' + error.message, 'error');
+    }
+  },
+
+  async toggleSurveyStatus(id) {
+    const survey = this.backendSurveys.find(item => String(item.id) === String(id));
+    if (!survey) return;
+    try {
+      await UniHubAPI.patch('surveys/' + id + '/', {
+        status: survey.status === 'published' ? 'closed' : 'published'
+      });
+      await this.refreshSurveyData();
+      UI.toast('So‘rovnoma holati yangilandi');
+      this.renderSurveys();
+    } catch (error) {
+      UI.toast('Holatni yangilab bo‘lmadi: ' + error.message, 'error');
+    }
   },
 
   renderApplications() {
-    const db = Store.get();
-    const mySurveys = db.surveys.filter(s => s.tutor_id === this.user.id);
-    const myApps = db.applications.filter(a => mySurveys.some(s => s.id === a.survey_id));
+    const mySurveys = this.backendSurveys || [];
+    const myApps = this.backendSubmissions || [];
 
     const html = `
       <div class="page-header">
@@ -816,13 +882,11 @@ const TutorApp = {
             <thead><tr><th>Talaba</th><th>Guruh</th><th>So‘rovnoma</th><th>Sana</th><th>Holat</th><th>Amal</th></tr></thead>
             <tbody>
               ${myApps.map(a => {
-                const st = Store.getUserById(a.student_id);
-                const grp = st ? Store.getGroupById(st.group_id) : null;
-                const srv = db.surveys.find(s => s.id === a.survey_id);
+                const srv = mySurveys.find(s => String(s.id) === String(a.survey_id));
                 return `
                   <tr>
-                    <td class="fw-600">${st ? st.full_name : '-'}</td>
-                    <td><span class="badge badge-primary">${grp ? grp.name : '-'}</span></td>
+                    <td class="fw-600">${a.student_name || '-'}</td>
+                    <td><span class="badge badge-primary">${a.group_name || '-'}</span></td>
                     <td>${srv ? srv.title : '-'}</td>
                     <td class="text-muted text-sm">${a.submitted_at}</td>
                     <td>${UI.statusBadge(a.status)}</td>
@@ -849,51 +913,41 @@ const TutorApp = {
   },
 
   openReviewModal(appId) {
-    const db = Store.get();
-    const app = db.applications.find(a => a.id === appId);
-    const st = Store.getUserById(app.student_id);
-    const srv = db.surveys.find(s => s.id === app.survey_id);
-
+    const app = this.backendSubmissions.find(item => String(item.id) === String(appId));
+    if (!app) return;
+    const survey = this.backendSurveys.find(item => String(item.id) === String(app.survey_id));
+    const questions = survey ? survey.questions : [];
     document.getElementById('review-body').innerHTML = `
       <div class="flex-between mb-3" style="padding:12px;background:var(--surface-alt);border-radius:12px;">
-        <div>
-          <div class="fw-700">${st.full_name}</div>
-          <div class="text-muted text-sm">${Store.getGroupById(st.group_id)?.name} • ${st.student_id_num}</div>
-        </div>
+        <div><div class="fw-700">${app.student_name || 'Talaba'}</div>
+          <div class="text-muted text-sm">${app.group_name || ''} • ${app.student_username || ''}</div></div>
         ${UI.statusBadge(app.status)}
       </div>
-
-      ${srv.questions.map((q, i) => `
-        <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border-light);">
-          <div class="text-muted text-sm fw-600">${i + 1}. ${q.label}</div>
-          <div class="fw-600 mt-1">${Array.isArray(app.answers[q.id]) ? app.answers[q.id].join(', ') : (app.answers[q.id] || 'Javob berilmagan')}</div>
-        </div>
-      `).join('')}
-
-      <div class="form-group mt-3">
-        <label class="form-label">Tyutor izohi (Talabaga ko‘rinadi)</label>
-        <textarea id="review-comment" class="form-control" placeholder="Izoh yoki qo‘shimcha ma’lumot talabini yozing...">${app.tutor_comment || ''}</textarea>
-      </div>
-
+      ${questions.map((question, index) => {
+        const value = app.answers[String(question.id)];
+        return `<div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border-light);">
+          <div class="text-muted text-sm fw-600">${index + 1}. ${question.label}</div>
+          <div class="fw-600 mt-1">${Array.isArray(value) ? value.join(', ') : (value || 'Javob berilmagan')}</div></div>`;
+      }).join('')}
+      <div class="form-group mt-3"><label class="form-label">Tyutor izohi</label>
+        <textarea id="review-comment" class="form-control">${app.tutor_comment || ''}</textarea></div>
       <div class="flex-center" style="justify-content:flex-end;flex-wrap:wrap;">
         <button class="btn btn-danger" onclick="TutorApp.updateAppStatus('${app.id}', 'rejected')">Rad etish</button>
         <button class="btn btn-warning" onclick="TutorApp.updateAppStatus('${app.id}', 'info_requested')">Qo‘shimcha ma’lumot so‘rash</button>
         <button class="btn btn-success" onclick="TutorApp.updateAppStatus('${app.id}', 'approved')">Tasdiqlash</button>
-      </div>
-    `;
+      </div>`;
     UI.openModal('review-modal');
   },
 
-  updateAppStatus(appId, status) {
-    const db = Store.get();
-    const app = db.applications.find(a => a.id === appId);
-    if (app) {
-      app.status = status;
-      app.tutor_comment = document.getElementById('review-comment').value.trim();
-      Store.save(db);
-      const st = Store.getUserById(app.student_id);
-      Store.logActivity(this.user.full_name, `${st ? st.full_name : 'Talaba'} arizasi holatini o‘zgartirdi (${status})`);
-      UI.toast('Ariza holati yangilandi');
+  async updateAppStatus(appId, status) {
+    try {
+      await UniHubAPI.patch('submissions/' + appId + '/', {
+        status, tutor_comment: document.getElementById('review-comment').value.trim()
+      });
+      await this.refreshSurveyData();
+      UI.toast('Ariza holati saqlandi');
+    } catch (error) {
+      UI.toast('Ariza holatini saqlab bo‘lmadi: ' + error.message, 'error');
     }
     UI.closeModal('review-modal');
     this.renderApplications();
