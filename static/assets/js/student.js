@@ -601,7 +601,7 @@ const StudentApp = {
             </div>
             <div class="modal-footer" style="position:sticky;bottom:0;flex-shrink:0;background:var(--surface);z-index:2;">
               <button type="button" class="btn btn-secondary" onclick="UI.closeModal('startup-modal')">Bekor qilish</button>
-              <button type="submit" class="btn btn-primary" style="min-width:170px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;">Startapni yuklash</button>
+              <button type="submit" class="btn btn-primary" style="min-width:170px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;">Startapni yaratish</button>
             </div>
           </form>
         </div>
