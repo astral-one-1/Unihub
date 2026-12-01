@@ -559,8 +559,8 @@ const StudentApp = {
             <span class="modal-title">Yangi startap loyiha yaratish</span>
             <button class="icon-btn" onclick="UI.closeModal('startup-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
           </div>
-          <form onsubmit="StudentApp.createStartup(event)">
-            <div class="modal-body">
+          <form onsubmit="StudentApp.createStartup(event)" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;">
+            <div class="modal-body" style="flex:1;min-height:0;overflow-y:auto;">
               <div class="form-group">
                 <label class="form-label">Startap nomi</label>
                 <input type="text" id="stp-title" class="form-control" required placeholder="Masalan: EduPath AI">
@@ -599,9 +599,9 @@ const StudentApp = {
                 <input type="file" id="stp-img" accept="image/*" class="form-control">
               </div>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer" style="position:sticky;bottom:0;flex-shrink:0;background:var(--surface);z-index:2;">
               <button type="button" class="btn btn-secondary" onclick="UI.closeModal('startup-modal')">Bekor qilish</button>
-              <button type="submit" class="btn btn-primary">Startapni yaratish</button>
+              <button type="submit" class="btn btn-primary" style="min-width:170px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;">Startapni yuklash</button>
             </div>
           </form>
         </div>
