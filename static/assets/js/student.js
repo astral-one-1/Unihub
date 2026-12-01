@@ -2,7 +2,7 @@ const StudentApp = {
   async init(page) {
     this.user = UI.requireAuth('student');
     if (!this.user) return;
-    if (page === 'surveys') {
+    {
       try {
         const [surveysResponse, submissionsResponse] = await Promise.all([
           UniHubAPI.get('surveys/'), UniHubAPI.get('submissions/')
@@ -47,7 +47,7 @@ const StudentApp = {
   renderDashboard() {
     const db = Store.get();
     const grp = Store.getGroupById(this.user.group_id) || (this.user.group_id ? { id: this.user.group_id, name: this.user.group_name || '', direction: this.user.direction || '', tutor_id: null } : null);
-    const myApps = db.applications.filter(a => a.student_id === this.user.id);
+    const myApps = this.backendSubmissions || [];
     const approvedApps = myApps.filter(a => a.status === 'approved');
     const startupsCount = Store.getStudentStartupsCount(this.user.id);
 
@@ -91,7 +91,7 @@ const StudentApp = {
             <span class="card-title">Tavsiya etilgan faoliyatlar va so‘rovnomalar</span>
             <a href="surveys.html" class="text-sm fw-600" style="color:var(--primary);">Barchasi →</a>
           </div>
-          ${db.surveys.filter(s => s.status === 'published' && s.target_groups.includes(this.user.group_id)).map(srv => `
+          ${(this.backendSurveys || []).filter(s => s.status === 'published' && s.target_groups.includes(String(this.user.group_id))).map(srv => `
             <div style="padding:14px;border:1px solid var(--border);border-radius:12px;margin-bottom:10px;">
               <div class="flex-between">
                 <span class="badge badge-primary">${srv.category}</span>
