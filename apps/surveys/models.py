@@ -20,6 +20,7 @@ class Survey(models.Model):
     template = models.ForeignKey(SurveyTemplate, on_delete=models.SET_NULL, null=True, blank=True, related_name="surveys")
     title = models.CharField(max_length=220)
     description = models.TextField(blank=True)
+    category = models.CharField(max_length=100, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="surveys")
     target_groups = models.ManyToManyField(StudentGroup, blank=True, related_name="surveys")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
@@ -38,6 +39,9 @@ class Question(models.Model):
         DROPDOWN="dropdown","Ro'yxat"
         FILE="file_upload","Fayl"
         BIO="bio","Tarjimai hol"
+        DATE="date","Sana"
+        YES_NO="yes_no","Ha / Yo‘q"
+        IMAGE="image_upload","Rasm"
     survey = models.ForeignKey(Survey, on_delete=models.CASCADE, related_name="questions")
     label = models.CharField(max_length=300)
     kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.SHORT)
@@ -50,6 +54,8 @@ class Submission(models.Model):
     survey = models.ForeignKey(Survey, on_delete=models.CASCADE, related_name="submissions")
     student = models.ForeignKey("students.StudentProfile", on_delete=models.CASCADE, related_name="survey_submissions")
     submitted_at = models.DateTimeField(auto_now=True)
+    status = models.CharField(max_length=20, default="pending", choices=[("pending","Kutilmoqda"),("approved","Tasdiqlangan"),("rejected","Rad etilgan"),("info_requested","Qo‘shimcha ma’lumot so‘ralgan")])
+    tutor_comment = models.TextField(blank=True)
     class Meta: unique_together=("survey","student")
 
 class Answer(models.Model):
