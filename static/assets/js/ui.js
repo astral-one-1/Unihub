@@ -55,20 +55,87 @@ const UI = {
     return `<div class="avatar ${sizeClass}" ${ringStyle}>${this.getInitials(user.full_name)}</div>`;
   },
 
+  getAvatarColorHue(hex) {
+    const value = hex.replace('#', '');
+    const r = parseInt(value.slice(0, 2), 16) / 255;
+    const g = parseInt(value.slice(2, 4), 16) / 255;
+    const b = parseInt(value.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const delta = max - min;
+    if (delta === 0) return 0;
+    let hue;
+    if (max === r) hue = ((g - b) / delta) % 6;
+    else if (max === g) hue = (b - r) / delta + 2;
+    else hue = (r - g) / delta + 4;
+    return (hue * 60 + 360) % 360;
+  },
+
+  getAvatarColors() {
+    const rainbowColors = [
+      '#FF1744', '#FF5252', '#FF3D00', '#FF9100', '#FFC400',
+      '#FFEA00', '#C6FF00', '#76FF03', '#00E676', '#00BFA5',
+      '#00E5FF', '#00B0FF', '#2979FF', '#3D5AFE', '#651FFF',
+      '#7C4DFF', '#D500F9', '#E040FB', '#F50057'
+    ];
+    let customColors = [];
+    try {
+      customColors = JSON.parse(localStorage.getItem('unihub_avatar_custom_colors') || '[]');
+    } catch (error) {
+      customColors = [];
+    }
+    const validColors = [...rainbowColors, ...(Array.isArray(customColors) ? customColors : [])]
+      .filter(color => typeof color === 'string' && /^#[0-9A-F]{6}$/i.test(color))
+      .map(color => color.toUpperCase());
+    return [...new Set(validColors)].sort((a, b) => this.getAvatarColorHue(a) - this.getAvatarColorHue(b));
+  },
+
   renderAvatarColorPicker(user) {
-    const colors = ['#FF1744','#F50057','#D500F9','#651FFF','#3D5AFE','#2979FF','#00B0FF','#00E5FF','#00BFA5','#00E676','#76FF03','#C6FF00','#FFEA00','#FFC400','#FF9100','#FF3D00','#FF6D00','#AEEA00','#E040FB','#7C4DFF'];
     const selected = (user && user.avatar_border_color || '').toUpperCase();
+    const colors = this.getAvatarColors();
+    if (selected && /^#[0-9A-F]{6}$/.test(selected) && !colors.includes(selected)) colors.push(selected);
     return `<section class="card mt-3 avatar-color-card">
-      <div class="card-header"><span class="card-title">Ranglar</span><span class="text-muted text-sm">Avatar chegarasi</span></div>
-      <p class="text-muted text-sm mb-3">Profil rasmingiz atrofidagi rangni tanlang. Tanlovingiz akkauntingizda saqlanadi.</p>
-      <div class="avatar-color-grid" style="display:grid;grid-template-columns:repeat(10,34px);gap:12px;max-width:100%;align-items:center;">
+      <div class="card-header"><span class="card-title">Avatar ranglari</span><span class="text-muted text-sm">Kamalak tartibida</span></div>
+      <p class="text-muted text-sm mb-3">Avatar chegarasi rangini tanlang. Tanlov akkauntingizda saqlanadi.</p>
+      <div class="avatar-color-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(30px,34px));gap:12px;max-width:100%;align-items:center;">
         ${colors.map((color, index) => `
-        <button type="button" class="avatar-color-option ${selected === color ? 'active' : ''}" style="--swatch:${color};display:inline-flex;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;align-items:center;justify-content:center;border-radius:50%;border:3px solid var(--surface,#fff);background:${color};color:#fff;cursor:pointer;box-shadow:0 0 0 1px ${color};" aria-label="${index + 1}-rang" title="${index + 1}-rang" onclick="UI.setAvatarBorderColor('${color}')">
+        <button type="button" class="avatar-color-option ${selected === color ? 'active' : ''}" style="--swatch:${color};display:inline-flex;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;align-items:center;justify-content:center;border-radius:50%;border:3px solid var(--surface,#fff);background:${color};color:#fff;cursor:pointer;box-shadow:0 0 0 1px ${color};" aria-label="${color} rang" title="${color}" onclick="UI.setAvatarBorderColor('${color}')">
           ${selected === color ? '<i data-lucide="check"></i>' : ''}
         </button>`).join('')}
       </div>
+      <div class="avatar-color-custom mt-3" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <label for="avatar-custom-color" class="text-sm fw-600">Yangi rang:</label>
+        <input id="avatar-custom-color" type="color" value="#6750A4" aria-label="Yangi avatar rangini tanlash" style="width:46px;height:38px;padding:3px;border:1px solid var(--border);border-radius:8px;background:var(--surface);cursor:pointer;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="UI.addAvatarCustomColor()">+ Rang qo‘shish</button>
+      </div>
       <button type="button" class="btn btn-ghost btn-sm mt-2" onclick="UI.setAvatarBorderColor('')">Rangni olib tashlash</button>
     </section>`;
+  },
+
+  addAvatarCustomColor() {
+    const input = document.getElementById('avatar-custom-color');
+    const color = (input && input.value || '').toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(color)) {
+      this.toast('Rang kodi noto‘g‘ri', 'danger');
+      return;
+    }
+    const colors = this.getAvatarColors();
+    if (colors.includes(color)) {
+      this.toast('Bu rang palitrada mavjud', 'warning');
+      return;
+    }
+    let customColors = [];
+    try {
+      customColors = JSON.parse(localStorage.getItem('unihub_avatar_custom_colors') || '[]');
+    } catch (error) {
+      customColors = [];
+    }
+    customColors = Array.isArray(customColors) ? customColors : [];
+    customColors.push(color);
+    localStorage.setItem('unihub_avatar_custom_colors', JSON.stringify(customColors));
+    if (window.StudentApp && StudentApp.user) StudentApp.renderProfile();
+    else if (window.TutorApp && TutorApp.user) TutorApp.renderProfile();
+    this.toast('Yangi rang palitraga qo‘shildi');
   },
 
   async setAvatarBorderColor(color) {
