@@ -12,7 +12,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="{% static 'assets/css/variables.css' %}?v=20261204-6">
   <link rel="stylesheet" href="{% static 'assets/css/layout.css' %}?v=20261204-6">
-  <link rel="stylesheet" href="{% static 'assets/css/components.css' %}?v=20261204-6">
+  <link rel="stylesheet" href="{% static 'assets/css/components.css' %}?v=20261205-startup-gallery">
 </head>
 <body>
 {{ frontend_user|json_script:"unihub-server-user" }}
@@ -20,11 +20,11 @@
   const userNode = document.getElementById("unihub-server-user");
   window.UNIHUB_SERVER_USER = userNode ? JSON.parse(userNode.textContent) : null;
 </script>
-<script src="{% static 'assets/js/api.js' %}?v=20261204-6"></script>
+<script src="{% static 'assets/js/api.js' %}?v=20261205-startup-gallery"></script>
 
   <script src="{% static 'assets/js/store.js' %}?v=20261204-6"></script>
   <script src="{% static 'assets/js/ui.js' %}?v=20261204-6"></script>
-  <script src="{% static 'assets/js/student.js' %}?v=20261205-startups-api"></script>
+  <script src="{% static 'assets/js/student.js' %}?v=20261205-startup-gallery"></script>
   <script>StudentApp.init('startups');</script>
   <script src="{% static 'assets/js/snow.js' %}?v=winter-3"></script>
 </body>
