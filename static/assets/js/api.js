@@ -30,6 +30,20 @@ window.UniHubAPI = (() => {
     post: (resource, data) => request(resource, { method: 'POST', body: JSON.stringify(data) }),
     patch: (resource, data) => request(resource, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: resource => request(resource, { method: 'DELETE' }),
+    uploadAvatar: file => {
+      const formData = new FormData();
+      formData.append('avatar', file);
+      return fetch('/accounts/avatar/', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-CSRFToken': csrfToken() },
+        body: formData,
+        credentials: 'same-origin'
+      }).then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || 'Rasmni yuklashda xatolik yuz berdi.');
+        return data;
+      });
+    },
     me: () => fetch('/accounts/me/', { credentials: 'same-origin' }).then(r => {
       if (!r.ok) throw new Error('Sessiya topilmadi');
       return r.json();
