@@ -6,6 +6,7 @@ from django.shortcuts import render, redirect
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from django.urls import reverse
+from PIL import Image, UnidentifiedImageError
 from .forms import UniHubLoginForm
 from apps.students.models import StudentProfile
 
@@ -145,3 +146,29 @@ def avatar_color_view(request):
     request.user.avatar_border_color = color
     request.user.save(update_fields=["avatar_border_color"])
     return JsonResponse({"avatar_border_color": color})
+
+
+@login_required
+@require_POST
+def avatar_upload_view(request):
+    upload = request.FILES.get("avatar")
+    if not upload:
+        return JsonResponse({"detail": "Rasm fayli tanlanmagan."}, status=400)
+    if upload.size > 5 * 1024 * 1024:
+        return JsonResponse({"detail": "Rasm hajmi 5 MB dan oshmasligi kerak."}, status=400)
+    if upload.content_type not in ("image/jpeg", "image/png", "image/webp"):
+        return JsonResponse({"detail": "Faqat JPG, PNG yoki WEBP formatidagi rasm qabul qilinadi."}, status=400)
+    try:
+        image = Image.open(upload)
+        image.verify()
+        if image.format not in ("JPEG", "PNG", "WEBP"):
+            raise ValueError("Unsupported image format")
+    except (UnidentifiedImageError, OSError, ValueError):
+        return JsonResponse({"detail": "Yuklangan fayl haqiqiy rasm emas."}, status=400)
+    upload.seek(0)
+    old_name = request.user.avatar.name if request.user.avatar else ""
+    request.user.avatar.save(upload.name, upload, save=True)
+    avatar_url = request.build_absolute_uri(request.user.avatar.url)
+    if old_name and old_name != request.user.avatar.name:
+        request.user.avatar.storage.delete(old_name)
+    return JsonResponse({"avatar": avatar_url, "detail": "Profil rasmi muvaffaqiyatli yangilandi."})
