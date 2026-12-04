@@ -598,6 +598,15 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
 
 class StartupProjectSerializer(serializers.ModelSerializer):
+    image = serializers.ImageField(required=False, allow_null=True)
+
+    def validate_image(self, image):
+        if image and image.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Startap rasmi 5 MB dan oshmasligi kerak.")
+        if image and getattr(image, "image", None) and image.image.format not in ("JPEG", "PNG", "WEBP"):
+            raise serializers.ValidationError("Faqat JPG, PNG yoki WEBP formatidagi rasm qabul qilinadi.")
+        return image
+
     class Meta:
         model = StartupProject
         fields = "__all__"
