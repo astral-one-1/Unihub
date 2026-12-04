@@ -628,7 +628,8 @@ class StartupProjectViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if self.request.user.role != "student":
             raise PermissionDenied("Startapni faqat talabalar yaratishi mumkin.")
-        serializer.save(owner=self.request.user)
+        project = serializer.save(owner=self.request.user)
+        project.members.add(self.request.user)
 
     @action(detail=True, methods=["post"], url_path="join")
     def join(self, request, pk=None):
