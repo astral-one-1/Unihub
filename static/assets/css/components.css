@@ -672,3 +672,93 @@ textarea.form-control {
 .startup-lightbox-box { width: min(94vw, 1000px); max-width: 1000px; }
 .startup-lightbox-body { display: flex; justify-content: center; align-items: center; padding: 12px; }
 .startup-lightbox-body img { display: block; max-width: 100%; max-height: 76vh; object-fit: contain; border-radius: 10px; }
+
+
+/* Creative activity image carousel */
+.creative-gallery {
+  position: relative;
+  width: 100%;
+  height: 230px;
+  margin: 14px 0 10px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-alt);
+}
+.creative-gallery-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.creative-gallery-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.creative-gallery-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 38px;
+  height: 48px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255,255,255,.45);
+  border-radius: 12px;
+  color: #fff;
+  background: rgba(15,23,42,.68);
+  font-size: 34px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .16s ease, transform .16s ease;
+}
+.creative-gallery-arrow:hover {
+  background: rgba(15,23,42,.9);
+  transform: translateY(-50%) scale(1.06);
+}
+.creative-gallery-prev { left: 10px; }
+.creative-gallery-next { right: 10px; }
+.creative-gallery-count {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 2;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(15,23,42,.72);
+  font-size: 12px;
+  font-weight: 700;
+}
+.creative-lightbox-gallery {
+  position: relative;
+  min-height: 220px;
+}
+.creative-lightbox-gallery img {
+  max-width: 100%;
+  max-height: 76vh;
+  object-fit: contain;
+}
+.creative-upload-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.creative-upload-previews img {
+  width: 88px;
+  height: 72px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+@media (max-width: 640px) {
+  .creative-gallery { height: 190px; }
+  .creative-gallery-arrow { width: 34px; height: 42px; }
+}
