@@ -669,6 +669,7 @@ class StartupProjectViewSet(viewsets.ModelViewSet):
 
 
 class SocialPostSerializer(serializers.ModelSerializer):
+    author_name = serializers.CharField(source="author.full_name", read_only=True)
     GALLERY_FIELDS = ("image", "image_2", "image_3", "image_4", "image_5")
 
     class Meta:
