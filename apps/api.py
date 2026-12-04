@@ -158,7 +158,9 @@ class SurveyViewSet(viewsets.ModelViewSet):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsAuthenticated()]
         user = self.request.user
-        if user.is_superuser or user.role == "admin" or user.role == "tutor":
+        if getattr(user, "is_authenticated", False) and (
+            getattr(user, "is_superuser", False) or getattr(user, "role", None) in ("admin", "tutor")
+        ):
             return [IsAuthenticated()]
         return [DenyAll()]
 
@@ -174,9 +176,17 @@ class SurveyViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         user = self.request.user
-        if user.role == "tutor" and serializer.instance.created_by_id != user.id:
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied("Siz faqat o‘zingiz yaratgan so‘rovnomani tahrirlay olasiz.")
+        if user.role == "tutor":
+            if serializer.instance.created_by_id != user.id:
+                raise PermissionDenied("Siz faqat o‘zingiz yaratgan so‘rovnomani tahrirlay olasiz.")
+            allowed = set(user_managed_group_ids(user) or [])
+            selected_groups = serializer.validated_data.get("target_groups")
+            if selected_groups is None:
+                selected = set(serializer.instance.target_groups.values_list("pk", flat=True))
+            else:
+                selected = {group.pk for group in selected_groups}
+            if not selected or not selected.issubset(allowed):
+                raise PermissionDenied("So‘rovnoma faqat sizga biriktirilgan guruhlarga yuborilishi mumkin.")
         serializer.save()
 
 
@@ -193,6 +203,19 @@ class SubmissionSerializer(serializers.ModelSerializer):
     student_username = serializers.CharField(source="student.user.username", read_only=True)
     group_name = serializers.CharField(source="student.group.name", read_only=True)
     survey_title = serializers.CharField(source="survey.title", read_only=True)
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.method in ("PUT", "PATCH"):
+            # Reviewers may change only status/comment, never move a submission
+            # to another survey/student or replace the student's answers.
+            for name in ("survey", "student", "answers"):
+                fields[name].read_only = True
+        if request and request.method == "POST":
+            fields["status"].read_only = True
+            fields["tutor_comment"].read_only = True
+        return fields
 
     class Meta:
         model = Submission
@@ -261,20 +284,19 @@ class SubmissionViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         user = self.request.user
+        role = getattr(user, "role", None)
+        is_admin = getattr(user, "is_superuser", False) or role == "admin"
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsAuthenticated()]
-        if self.request.method == "POST" and user.role == "student":
+        if self.request.method == "POST" and role == "student":
             return [IsAuthenticated()]
-        if self.request.method in ("PATCH", "PUT") and (
-            user.is_superuser or user.role in ("admin", "tutor")
-        ):
+        if self.request.method in ("PATCH", "PUT") and (is_admin or role == "tutor"):
             return [IsAuthenticated()]
         return [DenyAll()]
 
     def perform_update(self, serializer):
         user = self.request.user
         if user.role == "tutor" and serializer.instance.survey.created_by_id != user.id:
-            from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Siz faqat o‘zingizning so‘rovnomangiz javoblarini ko‘ra olasiz.")
         serializer.save()
 
@@ -582,17 +604,15 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         user = self.request.user
+        role = getattr(user, "role", None)
+        is_admin = getattr(user, "is_superuser", False) or role == "admin"
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsAuthenticated()]
-        if self.request.method == "POST" and user.role == "student":
+        if self.request.method == "POST" and role == "student":
             return [IsAuthenticated()]
-        if self.request.method in ("PUT", "PATCH") and (
-            user.is_superuser or user.role in ("admin", "tutor")
-        ):
+        if self.request.method in ("PUT", "PATCH") and (is_admin or role == "tutor"):
             return [IsAuthenticated()]
-        if self.request.method == "DELETE" and (
-            user.is_superuser or user.role == "admin"
-        ):
+        if self.request.method == "DELETE" and is_admin:
             return [IsAuthenticated()]
         return [DenyAll()]
 
@@ -608,6 +628,14 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
 class StartupProjectSerializer(serializers.ModelSerializer):
     image = serializers.ImageField(required=False, allow_null=True)
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.method in ("PUT", "PATCH"):
+            # Membership changes must go through the dedicated join endpoint.
+            fields["members"].read_only = True
+        return fields
 
     def validate_image(self, image):
         if image and image.size > 5 * 1024 * 1024:
@@ -635,11 +663,7 @@ class StartupProjectViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         user = self.request.user
-        if self.request.method in ("GET", "HEAD", "OPTIONS"):
-            return [IsAuthenticated()]
-        if self.request.method == "POST":
-            return [IsAuthenticated()]
-        if self.request.method in ("PUT", "PATCH", "DELETE"):
+        if self.request.method in ("GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"):
             return [IsAuthenticated()]
         return [DenyAll()]
 
@@ -731,6 +755,13 @@ class SocialPostViewSet(viewsets.ModelViewSet):
 
 
 class PostCommentSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.method in ("PUT", "PATCH"):
+            fields["post"].read_only = True
+        return fields
+
     class Meta:
         model = PostComment
         fields = "__all__"
@@ -820,6 +851,13 @@ class ConversationViewSet(viewsets.ModelViewSet):
 
 
 class MessageSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request and request.method in ("PUT", "PATCH"):
+            fields["conversation"].read_only = True
+        return fields
+
     class Meta:
         model = Message
         fields = "__all__"
