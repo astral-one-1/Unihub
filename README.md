@@ -16,7 +16,7 @@ py -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env
 ```
-`.env` ichida PostgreSQL sozlamalarini kiriting (`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`), keyin:
+`.env` ichida PostgreSQL sozlamalarini kiriting (`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`). Ushbu loyiha uchun PostgreSQL porti `8000` qilib belgilangan (`DB_PORT=8000`); pgAdmin/PostgreSQL serveringiz ham shu portda tinglayotgan bo‘lishi kerak. Keyin:
 ```bat
 py manage.py makemigrations
 py manage.py migrate
