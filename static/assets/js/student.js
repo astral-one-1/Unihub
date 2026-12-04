@@ -588,6 +588,12 @@ const StudentApp = {
                 <span class="badge badge-primary">${stp.category}</span>
                 <span class="badge badge-success">${stp.status_label}</span>
               </div>
+              ${stp.image ? `
+                <button type="button" class="startup-image-preview" onclick="StudentApp.openStartupImage('${stp.id}')" aria-label="Startap rasmini katta ko‘rish">
+                  <img src="${stp.image}" alt="${stp.title} startap rasmi" loading="lazy">
+                  <span><i data-lucide="zoom-in"></i> Rasmni ko‘rish</span>
+                </button>
+              ` : '<div class="startup-image-empty"><i data-lucide="image"></i><span>Hozircha rasm yuklanmagan</span></div>'}
               <h3 style="font-size:17px;font-weight:800;">${stp.title}</h3>
               <p class="text-muted text-sm mt-1 mb-3">${stp.description || stp.summary || ''}</p>
               <div class="mb-3">
@@ -601,6 +607,17 @@ const StudentApp = {
                 ${!isMember ? `<button class="btn btn-secondary btn-sm" onclick="StudentApp.joinStartup('${stp.id}')">Jamoaga qo‘shilish</button>` :
                   `<span class="badge badge-success">Jamoa a’zosisiz</span>`}
               </div>
+              ${stp.image ? `
+                <div class="modal-backdrop startup-lightbox" id="startup-image-${stp.id}" onclick="if(event.target===this) UI.closeModal('startup-image-${stp.id}')">
+                  <div class="modal-box startup-lightbox-box">
+                    <div class="modal-header">
+                      <span class="modal-title">${stp.title}</span>
+                      <button type="button" class="icon-btn" onclick="UI.closeModal('startup-image-${stp.id}')" aria-label="Yopish"><i data-lucide="x"></i></button>
+                    </div>
+                    <div class="modal-body startup-lightbox-body"><img src="${stp.image}" alt="${stp.title} startap rasmi"></div>
+                  </div>
+                </div>
+              ` : ''}
             </div>
           `;
         }).join('') || '<div class="card"><p class="text-muted">Hozircha startap loyihalari mavjud emas. Birinchi loyihani siz yarating.</p></div>'}
@@ -631,6 +648,12 @@ const StudentApp = {
                 <label class="form-label">Loyiha tavsifi</label>
                 <textarea id="stp-desc" class="form-control" required placeholder="Loyiha qanday muammoni hal qiladi?"></textarea>
               </div>
+              <div class="form-group">
+                <label class="form-label">Startap rasmi</label>
+                <input type="file" id="stp-image" class="form-control" accept="image/jpeg,image/png,image/webp">
+                <small class="text-muted">JPG, PNG yoki WEBP. Maksimal hajmi 5 MB.</small>
+                <img id="stp-image-preview" alt="Tanlangan startap rasmi" style="display:none;width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-top:10px;">
+              </div>
               <p class="text-muted text-sm">Loyiha serverda saqlanadi. Boshqa talabalar loyiha sahifasidan jamoaga qo‘shilishi mumkin.</p>
             </div>
             <div class="modal-footer" style="position:sticky;bottom:0;flex-shrink:0;background:var(--surface);z-index:2;">
@@ -642,6 +665,26 @@ const StudentApp = {
       </div>
     `;
     UI.renderShell('startups', html);
+    const imageInput = document.getElementById('stp-image');
+    if (imageInput) imageInput.addEventListener('change', () => {
+      const preview = document.getElementById('stp-image-preview');
+      const file = imageInput.files && imageInput.files[0];
+      if (!preview) return;
+      if (!file) { preview.removeAttribute('src'); preview.style.display = 'none'; return; }
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        imageInput.value = '';
+        UI.toast('JPG, PNG yoki WEBP rasm tanlang (maksimal 5 MB).', 'error');
+        preview.removeAttribute('src');
+        preview.style.display = 'none';
+        return;
+      }
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = 'block';
+    });
+  },
+
+  openStartupImage(id) {
+    UI.openModal('startup-image-' + id);
   },
 
   async createStartup(e) {
@@ -655,16 +698,19 @@ const StudentApp = {
       const title = document.getElementById('stp-title').value.trim();
       const description = document.getElementById('stp-desc').value.trim();
       const category = document.getElementById('stp-cat').value;
-      const created = await UniHubAPI.post('startups/', {
-        title,
-        summary: description.slice(0, 300) || title,
-        description,
-        skills_needed: [category],
-        status: 'idea',
-        is_public: true
-      });
+      const formData = new FormData();
+      formData.append('title', title);
+      formData.append('summary', description.slice(0, 300) || title);
+      formData.append('description', description);
+      formData.append('skills_needed', JSON.stringify([category]));
+      formData.append('status', 'idea');
+      formData.append('is_public', 'true');
+      const imageFile = document.getElementById('stp-image').files[0];
+      if (imageFile) formData.append('image', imageFile);
+      const created = await UniHubAPI.postForm('startups/', formData);
       const project = {
         ...created,
+        image: created.image || '',
         id: String(created.id),
         owner: String(created.owner),
         members: (created.members || []).map(id => String(id)),
@@ -693,6 +739,7 @@ const StudentApp = {
       const projects = Array.isArray(response) ? response : (response.results || []);
       this.backendStartups = projects.map(project => ({
         ...project,
+        image: project.image || '',
         id: String(project.id),
         owner: String(project.owner),
         members: (project.members || []).map(id => String(id)),
