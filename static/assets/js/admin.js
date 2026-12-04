@@ -390,14 +390,20 @@ const AdminApp = {
 
     const unwrap = response => Array.isArray(response) ? response : (response?.results || []);
     try {
-      const [groupsResponse, tutorsResponse, assignmentsResponse, directionsResponse] = await Promise.all([
+      const [groupsResponse, tutorsResponse, assignmentsResponse, directionsResponse, studentsResponse] = await Promise.all([
         UniHubAPI.get('groups/'), UniHubAPI.get('tutors/'),
-        UniHubAPI.get('tutor-groups/'), UniHubAPI.get('directions/')
+        UniHubAPI.get('tutor-groups/'), UniHubAPI.get('directions/'), UniHubAPI.get('students/')
       ]);
       this.groups = unwrap(groupsResponse);
       this.tutors = unwrap(tutorsResponse);
       this.groupAssignments = unwrap(assignmentsResponse);
       this.directions = unwrap(directionsResponse);
+      const students = unwrap(studentsResponse);
+      const studentCounts = new Map();
+      students.forEach(student => {
+        const key = String(student.group);
+        studentCounts.set(key, (studentCounts.get(key) || 0) + 1);
+      });
 
       const directionById = new Map(this.directions.map(item => [String(item.id), item]));
       const tutorById = new Map(this.tutors.map(item => [String(item.id), item]));
@@ -422,7 +428,7 @@ const AdminApp = {
         const assignedNames = [...assignedTutorIds].map(id => tutorById.get(id)?.full_name || 'Noma’lum tyutor');
         const direction = directionById.get(String(group.direction));
         const selectedTutor = assignments.length ? String(assignments[0].tutor) : '';
-        const studentCount = group.student_count ?? '—';
+        const studentCount = studentCounts.get(String(group.id)) || 0;
         return `
           <div class="card card-hover">
             <div class="flex-between mb-2">
