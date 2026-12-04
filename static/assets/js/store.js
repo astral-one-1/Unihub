@@ -2,10 +2,6 @@
  * Demo fixtures are kept separately under demo_fixtures/ and are never loaded here.
  */
 const UNIHUB_STORAGE_KEY = 'unihub_ecosystem_v1';
-const EMPTY_DATA = Object.freeze({
-  users: [], groups: [], survey_templates: [], surveys: [], applications: [],
-  startups: [], social_activities: [], messages: [], notifications: [], activity_logs: []
-});
 let legacyStateCleared = false;
 
 const Store = {
