@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="{% static 'assets/css/variables.css' %}?v=20261204-4">
-  <link rel="stylesheet" href="{% static 'assets/css/layout.css' %}?v=20261204-4">
-  <link rel="stylesheet" href="{% static 'assets/css/components.css' %}?v=20261204-4">
+  <link rel="stylesheet" href="{% static 'assets/css/variables.css' %}?v=20261204-5">
+  <link rel="stylesheet" href="{% static 'assets/css/layout.css' %}?v=20261204-5">
+  <link rel="stylesheet" href="{% static 'assets/css/components.css' %}?v=20261204-5">
 </head>
 <body>
 {{ frontend_user|json_script:"unihub-server-user" }}
@@ -18,11 +18,11 @@
   const userNode = document.getElementById("unihub-server-user");
   window.UNIHUB_SERVER_USER = userNode ? JSON.parse(userNode.textContent) : null;
 </script>
-<script src="{% static 'assets/js/api.js' %}?v=20261204-4"></script>
+<script src="{% static 'assets/js/api.js' %}?v=20261204-5"></script>
 
-  <script src="{% static 'assets/js/store.js' %}?v=20261204-4"></script>
-  <script src="{% static 'assets/js/ui.js' %}?v=20261204-4"></script>
-  <script src="{% static 'assets/js/admin.js' %}?v=20261204-4"></script>
+  <script src="{% static 'assets/js/store.js' %}?v=20261204-5"></script>
+  <script src="{% static 'assets/js/ui.js' %}?v=20261204-5"></script>
+  <script src="{% static 'assets/js/admin.js' %}?v=20261204-5"></script>
   <script>AdminApp.init('settings');</script>
 </body>
 </html>
