@@ -321,7 +321,7 @@ const TutorApp = {
             <button class="icon-btn" onclick="UI.closeModal('import-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
           </div>
           <div class="modal-body">
-            <p class="text-muted text-sm mb-3">CSV yoki XLSX fayl yuklang yoki tezkor demo ro‘yxatni import qiling.</p>
+            <p class="text-muted text-sm mb-3">CSV yoki XLSX fayl yuklash funksiyasi keyingi integratsiya bosqichida yoqiladi.</p>
             <div class="form-group">
               <label class="form-label">Qaysi guruhga yuklanadi?</label>
               <select id="import-group" class="form-control">
@@ -335,8 +335,7 @@ const TutorApp = {
           </div>
           <div class="modal-footer">
             <button class="btn btn-secondary" onclick="UI.closeModal('import-modal')">Yopish</button>
-            <button class="btn btn-primary" onclick="TutorApp.runDemoImport()">Demo talabalarni import qilish</button>
-          </div>
+</div>
         </div>
       </div>
     `;
@@ -385,7 +384,6 @@ const TutorApp = {
       db.users.push({
         id: 'stu-' + Date.now(),
         username: 'talaba' + Math.floor(10 + Math.random() * 90),
-        password: '123',
         role: 'student',
         faculty: 'Sun’iy intellekt va raqamli texnologiyalar',
         course: grp ? grp.course : 1,
@@ -435,42 +433,7 @@ const TutorApp = {
     this.renderStudents();
   },
 
-  runDemoImport() {
-    const db = Store.get();
-    const gid = document.getElementById('import-group').value;
-    const grp = Store.getGroupById(gid);
-    const sample = [
-      { name: 'Yusupov Kamronbek', idnum: 'ID-2026-10918', gpa: 4.6 },
-      { name: 'Sobirova Dilnoza', idnum: 'ID-2026-10919', gpa: 4.8 }
-    ];
-    sample.forEach((s, idx) => {
-      db.users.push({
-        id: 'stu-' + (Date.now() + idx),
-        username: 'import' + (Date.now() % 1000) + idx,
-        password: '123',
-        role: 'student',
-        full_name: s.name,
-        student_id_num: s.idnum,
-        faculty: 'Sun’iy intellekt va raqamli texnologiyalar',
-        direction: grp ? grp.direction : 'Dasturiy injiniring',
-        group_id: gid,
-        course: grp ? grp.course : 1,
-        gpa: s.gpa,
-        phone: '+998 90 444 55 66',
-        email: 'import@unihub.uz',
-        avatar: '',
-        online: false,
-        bio: 'Excel/CSV orqali import qilingan talaba.',
-        skills: [],
-        achievements: [],
-        following: []
-      });
-    });
-    Store.save(db);
-    UI.closeModal('import-modal');
-    UI.toast('2 nafar talaba muvaffaqiyatli import qilindi');
-    this.renderStudents();
-  },
+
 
   renderSurveys() {
     const db = Store.get();
