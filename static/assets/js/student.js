@@ -706,7 +706,16 @@ const StudentApp = {
     try {
       const updated = await UniHubAPI.patchForm(`startups/${id}/`, formData);
       this.backendStartups = (this.backendStartups || []).map(project =>
-        String(project.id) === String(id) ? { ...project, ...updated, image: updated.image || '' } : project
+        String(project.id) === String(id) ? {
+          ...project,
+          ...updated,
+          id: String(updated.id),
+          owner: String(updated.owner),
+          members: (updated.members || project.members || []).map(memberId => String(memberId)),
+          category: (updated.skills_needed || project.skills_needed || [project.category])[0] || project.category,
+          status_label: ({idea: 'G‘oya', recruiting: 'Jamoa yig‘moqda', active: 'Faol', completed: 'Yakunlangan'})[updated.status] || updated.status,
+          image: updated.image || ''
+        } : project
       );
       UI.toast('Startap rasmi yangilandi!');
       this.renderStartups();
