@@ -7,6 +7,7 @@ class StartupProject(models.Model):
         ACTIVE="active","Faol"
         COMPLETED="completed","Yakunlangan"
     title=models.CharField(max_length=200)
+    image=models.ImageField(upload_to="startups/", blank=True, null=True)
     summary=models.CharField(max_length=300)
     description=models.TextField(blank=True)
     owner=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="owned_startups")
