@@ -669,10 +669,24 @@ class StartupProjectViewSet(viewsets.ModelViewSet):
 
 
 class SocialPostSerializer(serializers.ModelSerializer):
+    GALLERY_FIELDS = ("image", "image_2", "image_3", "image_4", "image_5")
+
     class Meta:
         model = SocialPost
         fields = "__all__"
         read_only_fields = ("author", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        for field_name in self.GALLERY_FIELDS:
+            uploaded = attrs.get(field_name)
+            if not uploaded:
+                continue
+            if uploaded.size > 5 * 1024 * 1024:
+                raise serializers.ValidationError({field_name: "Har bir rasm 5 MB dan oshmasligi kerak."})
+            image = getattr(uploaded, "image", None)
+            if image and image.format not in ("JPEG", "PNG", "WEBP"):
+                raise serializers.ValidationError({field_name: "Faqat JPG, PNG yoki WEBP rasmlar qabul qilinadi."})
+        return attrs
 
 
 class SocialPostViewSet(viewsets.ModelViewSet):
@@ -686,7 +700,10 @@ class SocialPostViewSet(viewsets.ModelViewSet):
         ).select_related("author").distinct()
 
     def perform_create(self, serializer):
-        serializer.save(author=self.request.user)
+        user = self.request.user
+        if not (user.is_superuser or user.role in ("student", "admin")):
+            raise PermissionDenied("Ijodiy faoliyatni faqat talabalar e’lon qilishi mumkin.")
+        serializer.save(author=user)
 
     def perform_update(self, serializer):
         if not (self.request.user.is_superuser or
