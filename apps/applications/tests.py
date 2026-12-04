@@ -50,7 +50,8 @@ class ApiAccessScopeTests(TestCase):
         response = self.client.get("/api/applications/")
 
         self.assertEqual(response.status_code, 200)
-        returned_ids = {item["id"] for item in response.data}
+        items = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
+        returned_ids = {item["id"] for item in items}
         self.assertEqual(returned_ids, {own.id})
 
     def test_student_cannot_spoof_application_owner_or_status(self):
@@ -86,7 +87,8 @@ class ApiAccessScopeTests(TestCase):
         response = self.client.get("/api/applications/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual({item["id"] for item in response.data}, {assigned.id})
+        items = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
+        self.assertEqual({item["id"] for item in items}, {assigned.id})
 
     def test_notifications_are_private_to_recipient(self):
         own = Notification.objects.create(
@@ -100,7 +102,8 @@ class ApiAccessScopeTests(TestCase):
         response = self.client.get("/api/notifications/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual({item["id"] for item in response.data}, {own.id})
+        items = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
+        self.assertEqual({item["id"] for item in items}, {own.id})
 
     def test_messages_are_limited_to_conversation_participants(self):
         own_conversation = Conversation.objects.create(title="Mening suhbatim")
@@ -121,7 +124,8 @@ class ApiAccessScopeTests(TestCase):
         response = self.client.get("/api/messages/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual({item["id"] for item in response.data}, {own_message.id})
+        items = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
+        self.assertEqual({item["id"] for item in items}, {own_message.id})
 
     def test_user_cannot_send_message_as_another_user(self):
         conversation = Conversation.objects.create(title="Suhbat")
