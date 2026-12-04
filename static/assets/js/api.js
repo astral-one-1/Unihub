@@ -28,6 +28,7 @@ window.UniHubAPI = (() => {
   return {
     get: resource => request(resource),
     post: (resource, data) => request(resource, { method: 'POST', body: JSON.stringify(data) }),
+    postForm: (resource, formData) => request(resource, { method: 'POST', body: formData }),
     patch: (resource, data) => request(resource, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: resource => request(resource, { method: 'DELETE' }),
     uploadAvatar: file => {
