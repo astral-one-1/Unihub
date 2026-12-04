@@ -501,7 +501,7 @@ const StudentApp = {
           const images = act.images || [];
           const index = Math.min(this.creativeGalleryIndex[act.id] || 0, Math.max(images.length - 1, 0));
           const author = Store.getUserById(act.author);
-          const authorName = author?.full_name || (act.author === String(this.user.id) ? this.user.full_name : 'Talaba');
+          const authorName = act.author_name || author?.full_name || (act.author === String(this.user.id) ? this.user.full_name : 'Talaba');
           const date = act.created_at ? new Date(act.created_at).toLocaleDateString('uz-UZ') : '';
           return `
             <div class="card creative-activity-card">
