@@ -12,9 +12,12 @@ class User(AbstractUser):
     avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
     bio = models.TextField(blank=True)
     avatar_border_color = models.CharField(max_length=7, blank=True, default="")
+    must_change_password = models.BooleanField(default=False, db_index=True)
     is_active = models.BooleanField(default=True)
 
     def save(self, *args, **kwargs):
+        if self._state.adding and self.role == self.Role.STUDENT:
+            self.must_change_password = True
         if not self.full_name:
             self.full_name = self.get_full_name() or self.username
         super().save(*args, **kwargs)
