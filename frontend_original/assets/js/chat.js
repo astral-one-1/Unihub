@@ -24,7 +24,7 @@ const ChatApp = {
       <div class="page-header">
         <div>
           <h1 class="page-title">Ichki xabarlar tizimi (Chat)</h1>
-          <p class="page-subtitle">Tyutor va talabalar o‘rtasida tezkor muloqot • <span class="badge badge-warning">Frontend demonstratsiya (localStorage)</span></p>
+          <p class="page-subtitle">Tyutor va talabalar o‘rtasida tezkor muloqot</p>
         </div>
       </div>
 
