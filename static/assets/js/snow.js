@@ -1,0 +1,64 @@
+/* UniHub winter ambience: decorative, lightweight and non-interactive. */
+(() => {
+  'use strict';
+
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (document.getElementById('unihub-snow-layer')) return;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    #unihub-snow-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      overflow: hidden;
+      pointer-events: none;
+      contain: strict;
+    }
+    #unihub-snow-layer .snowflake {
+      position: absolute;
+      top: -12px;
+      left: var(--snow-left);
+      color: var(--snow-color);
+      opacity: var(--snow-opacity);
+      font-size: var(--snow-size);
+      line-height: 1;
+      text-shadow: 0 0 8px rgba(160, 205, 255, .38);
+      user-select: none;
+      will-change: transform;
+      animation: unihub-snow-fall var(--snow-duration) var(--snow-delay) linear infinite;
+    }
+    @keyframes unihub-snow-fall {
+      0% { transform: translate3d(0, -12px, 0) rotate(0deg); }
+      50% { transform: translate3d(var(--snow-drift), 50vh, 0) rotate(180deg); }
+      100% { transform: translate3d(0, 105vh, 0) rotate(360deg); }
+    }
+    @media (max-width: 600px) {
+      #unihub-snow-layer .snowflake { text-shadow: 0 0 5px rgba(160, 205, 255, .28); }
+    }
+  `;
+
+  const layer = document.createElement('div');
+  layer.id = 'unihub-snow-layer';
+  layer.setAttribute('aria-hidden', 'true');
+  const count = window.innerWidth < 600 ? 22 : 42;
+  const fragment = document.createDocumentFragment();
+
+  for (let i = 0; i < count; i += 1) {
+    const flake = document.createElement('span');
+    flake.className = 'snowflake';
+    flake.textContent = Math.random() > 0.72 ? '✦' : '•';
+    flake.style.setProperty('--snow-left', `${Math.random() * 100}%`);
+    flake.style.setProperty('--snow-size', `${3 + Math.random() * 7}px`);
+    flake.style.setProperty('--snow-duration', `${12 + Math.random() * 18}s`);
+    flake.style.setProperty('--snow-delay', `${-Math.random() * 28}s`);
+    flake.style.setProperty('--snow-drift', `${-35 + Math.random() * 70}px`);
+    flake.style.setProperty('--snow-opacity', `${0.25 + Math.random() * 0.55}`);
+    flake.style.setProperty('--snow-color', Math.random() > 0.5 ? '#d9edff' : '#ffffff');
+    fragment.appendChild(flake);
+  }
+
+  layer.appendChild(fragment);
+  document.head.appendChild(style);
+  document.body.appendChild(layer);
+})();
