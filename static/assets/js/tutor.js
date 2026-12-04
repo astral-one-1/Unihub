@@ -248,15 +248,15 @@ const TutorApp = {
     const selectedGroup = requestedGroupId
       ? myGroups.find(group => String(group.id) === String(requestedGroupId))
       : null;
-    const myStudents = selectedGroup
-      ? allStudents.filter(student => String(student.group_id) === String(selectedGroup.id))
+    const myStudents = requestedGroupId
+      ? (selectedGroup ? allStudents.filter(student => String(student.group_id) === String(selectedGroup.id)) : [])
       : allStudents;
 
     const html = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">${selectedGroup ? selectedGroup.name + ' guruhi talabalari' : 'Talabalar, Faollik va Startaplar boshqaruvi'}</h1>
-          <p class="page-subtitle">${selectedGroup ? 'Faqat ushbu guruhga biriktirilgan talabalar ko‘rsatilmoqda.' : 'Talaba qo‘shish, tahrirlash, guruhlararo ko‘chirish va Excel/CSV import'}</p>
+          <h1 class="page-title">${requestedGroupId ? (selectedGroup ? selectedGroup.name + ' guruhi talabalari' : 'Guruh topilmadi') : 'Talabalar, Faollik va Startaplar boshqaruvi'}</h1>
+          <p class="page-subtitle">${requestedGroupId ? (selectedGroup ? 'Faqat ushbu guruhga biriktirilgan talabalar ko‘rsatilmoqda.' : 'Bu guruh sizga biriktirilmagan yoki mavjud emas.') : 'Talaba qo‘shish, tahrirlash, guruhlararo ko‘chirish va Excel/CSV import'}</p>
         </div>
         <div class="header-actions">
           <button class="btn btn-secondary" onclick="UI.openModal('import-modal')"><i data-lucide="upload"></i> Excel/CSV import</button>
