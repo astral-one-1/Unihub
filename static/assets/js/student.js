@@ -565,7 +565,6 @@ const StudentApp = {
   renderStartups() {
     const projects = this.backendStartups || [];
     const db = Store.get();
-    const otherStudents = db.users.filter(u => u.role === 'student' && String(u.id) !== String(this.user.id));
 
     const html = `
       <div class="page-header">
@@ -632,17 +631,7 @@ const StudentApp = {
                 <label class="form-label">Loyiha tavsifi</label>
                 <textarea id="stp-desc" class="form-control" required placeholder="Loyiha qanday muammoni hal qiladi?"></textarea>
               </div>
-              <div class="form-group">
-                <label class="form-label">Jamoaga talabalarni taklif qilish</label>
-                <div style="display:flex;flex-direction:column;gap:6px;max-height:130px;overflow-y:auto;padding:8px;border:1px solid var(--border);border-radius:10px;">
-                  ${otherStudents.map(s => `
-                    <label class="flex-center text-sm">
-                      <input type="checkbox" name="stp-member" value="${s.id}"> ${s.full_name}
-                    </label>
-                  `).join('')}
-                </div>
-              </div>
-              <p class="text-muted text-sm">Loyiha serverda saqlanadi va boshqa talabalar sahifasida ham ko‘rinadi.</p>
+              <p class="text-muted text-sm">Loyiha serverda saqlanadi. Boshqa talabalar loyiha sahifasidan jamoaga qo‘shilishi mumkin.</p>
             </div>
             <div class="modal-footer" style="position:sticky;bottom:0;flex-shrink:0;background:var(--surface);z-index:2;">
               <button type="button" class="btn btn-secondary" onclick="UI.closeModal('startup-modal')">Bekor qilish</button>
@@ -666,16 +655,11 @@ const StudentApp = {
       const title = document.getElementById('stp-title').value.trim();
       const description = document.getElementById('stp-desc').value.trim();
       const category = document.getElementById('stp-cat').value;
-      const invited = Array.from(document.querySelectorAll('input[name="stp-member"]:checked'))
-        .map(input => Number(input.value)).filter(Number.isInteger);
-      const memberIds = Array.from(new Set([Number(this.user.id), ...invited])).filter(Number.isInteger);
-
       const created = await UniHubAPI.post('startups/', {
         title,
         summary: description.slice(0, 300) || title,
         description,
         skills_needed: [category],
-        members: memberIds,
         status: 'idea',
         is_public: true
       });
