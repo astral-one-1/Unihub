@@ -3,6 +3,8 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.applications.models import Application
+from apps.surveys.models import Survey, Submission
+from apps.tutors.models import TutorProfile, TutorGroup
 from apps.chat.models import Conversation, Message
 from apps.notifications.models import Notification
 from apps.students.models import StudentProfile
@@ -126,6 +128,72 @@ class ApiAccessScopeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         items = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
         self.assertEqual({item["id"] for item in items}, {own_message.id})
+
+
+    def test_anonymous_api_requests_are_rejected_without_server_error(self):
+        response = self.client.get("/api/surveys/")
+        self.assertIn(response.status_code, (401, 403))
+
+    def test_tutor_cannot_expand_survey_to_unassigned_group(self):
+        tutor_profile = TutorProfile.objects.create(user=self.tutor)
+        TutorGroup.objects.create(tutor=tutor_profile, group=self.group)
+        other_group = StudentGroup.objects.create(
+            direction=self.group.direction,
+            name="110-guruh",
+            academic_year="2026-2027",
+        )
+        survey = Survey.objects.create(
+            title="Cheklangan so'rovnoma",
+            created_by=self.tutor,
+            status=Survey.Status.DRAFT,
+        )
+        survey.target_groups.add(self.group)
+
+        self.client.force_authenticate(self.tutor)
+        response = self.client.patch(
+            f"/api/surveys/{survey.id}/",
+            {"target_groups": [other_group.id]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        survey.refresh_from_db()
+        self.assertEqual(
+            set(survey.target_groups.values_list("id", flat=True)),
+            {self.group.id},
+        )
+
+    def test_tutor_cannot_move_submission_to_another_survey(self):
+        tutor_profile = TutorProfile.objects.create(user=self.tutor)
+        TutorGroup.objects.create(tutor=tutor_profile, group=self.group)
+        survey = Survey.objects.create(
+            title="Birinchi so'rovnoma",
+            created_by=self.tutor,
+            status=Survey.Status.PUBLISHED,
+        )
+        other_survey = Survey.objects.create(
+            title="Ikkinchi so'rovnoma",
+            created_by=self.tutor,
+            status=Survey.Status.PUBLISHED,
+        )
+        survey.target_groups.add(self.group)
+        other_survey.target_groups.add(self.group)
+        submission = Submission.objects.create(
+            survey=survey,
+            student=self.student,
+        )
+
+        self.client.force_authenticate(self.tutor)
+        response = self.client.patch(
+            f"/api/submissions/{submission.id}/",
+            {"survey": other_survey.id, "status": "approved"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        submission.refresh_from_db()
+        self.assertEqual(submission.survey_id, survey.id)
+        self.assertEqual(submission.status, "approved")
 
     def test_user_cannot_send_message_as_another_user(self):
         conversation = Conversation.objects.create(title="Suhbat")
