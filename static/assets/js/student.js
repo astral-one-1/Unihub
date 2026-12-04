@@ -588,6 +588,12 @@ const StudentApp = {
                 <span class="badge badge-primary">${stp.category}</span>
                 <span class="badge badge-success">${stp.status_label}</span>
               </div>
+              ${stp.owner === String(this.user.id) ? `
+                <label class="btn btn-secondary btn-sm mt-2" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                  <i data-lucide="image-plus"></i> ${stp.image ? 'Rasmni almashtirish' : 'Rasm yuklash'}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="StudentApp.updateStartupImage('${stp.id}', this)">
+                </label>
+              ` : ''}
               ${stp.image ? `
                 <button type="button" class="startup-image-preview" onclick="StudentApp.openStartupImage('${stp.id}')" aria-label="Startap rasmini katta ko‘rish">
                   <img src="${stp.image}" alt="${stp.title} startap rasmi" loading="lazy">
@@ -685,6 +691,30 @@ const StudentApp = {
 
   openStartupImage(id) {
     UI.openModal('startup-image-' + id);
+  },
+
+  async updateStartupImage(id, input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      UI.toast('JPG, PNG yoki WEBP rasm tanlang (maksimal 5 MB).', 'error');
+      input.value = '';
+      return;
+    }
+    const formData = new FormData();
+    formData.append('image', file);
+    try {
+      const updated = await UniHubAPI.patchForm(`startups/${id}/`, formData);
+      this.backendStartups = (this.backendStartups || []).map(project =>
+        String(project.id) === String(id) ? { ...project, ...updated, image: updated.image || '' } : project
+      );
+      UI.toast('Startap rasmi yangilandi!');
+      this.renderStartups();
+    } catch (error) {
+      console.error('Startap rasmini yangilashda xatolik:', error);
+      UI.toast('Rasm yangilanmadi: ' + error.message, 'error');
+      input.value = '';
+    }
   },
 
   async createStartup(e) {
