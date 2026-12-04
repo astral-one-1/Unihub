@@ -194,17 +194,34 @@ const StudentApp = {
     UI.renderShell('profile', html);
   },
 
-  uploadAvatar(input) {
-    if (!input.files || !input.files[0]) return;
-    UI.readFileAsDataURL(input.files[0], (dataUrl) => {
-      const db = Store.get();
-      const u = db.users.find(x => x.id === this.user.id);
-      u.avatar = dataUrl;
-      Store.save(db);
-      this.user = u;
-      UI.toast('Profil rasmi yangilandi');
+  async uploadAvatar(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      UI.toast('Faqat JPG, PNG yoki WEBP formatidagi rasm tanlang.', 'error');
+      input.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      UI.toast('Rasm hajmi 5 MB dan oshmasligi kerak.', 'error');
+      input.value = '';
+      return;
+    }
+    const label = input.closest('label');
+    if (label) label.style.pointerEvents = 'none';
+    try {
+      const result = await UniHubAPI.uploadAvatar(file);
+      this.user.avatar = result.avatar;
+      window.UNIHUB_SERVER_USER = { ...window.UNIHUB_SERVER_USER, avatar: result.avatar };
+      UI.toast('Profil rasmi serverga saqlandi.');
       this.renderProfile();
-    });
+    } catch (error) {
+      console.error('Avatar yuklashda xatolik:', error);
+      UI.toast('Rasm yuklanmadi: ' + error.message, 'error');
+    } finally {
+      if (label) label.style.pointerEvents = '';
+      input.value = '';
+    }
   },
 
   saveProfile(e) {
