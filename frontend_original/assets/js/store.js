@@ -1,5 +1,5 @@
 /* UniHub production client state.
- * Demo fixtures are kept separately under demo_fixtures/ and are never loaded here.
+ * No demo fixtures or mock records are included in this production-safe store.
  */
 const UNIHUB_STORAGE_KEY = 'unihub_ecosystem_v1';
 const EMPTY_DATA = Object.freeze({
