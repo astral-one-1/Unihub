@@ -576,7 +576,7 @@ const StudentApp = {
                   </select>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Loyiha havolasi (GitHub / Demo)</label>
+                  <label class="form-label">Loyiha havolasi (GitHub / portfolio)</label>
                   <input type="url" id="stp-link" class="form-control" placeholder="https://github.com/loyiha">
                 </div>
               </div>
