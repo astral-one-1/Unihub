@@ -3,7 +3,7 @@ from django.db import migrations, models
 
 def require_existing_student_password_reset(apps, schema_editor):
     User = apps.get_model("accounts", "User")
-    User.objects.filter(role="student").update(must_change_password=True)
+    User.objects.filter(role="student", is_superuser=False).update(must_change_password=True)
 
 
 class Migration(migrations.Migration):
