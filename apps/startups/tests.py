@@ -67,6 +67,38 @@ class StartupImageTests(TestCase):
         result = next(item for item in projects if item["id"] == project.id)
         self.assertTrue(result["image"].endswith(project.image.url))
 
+    def test_owner_can_replace_startup_image(self):
+        project = StartupProject.objects.create(
+            title="Image update",
+            summary="Project",
+            owner=self.owner,
+        )
+        response = self.client.patch(
+            f"/api/startups/{project.id}/",
+            {"image": self.png_upload("replacement.png")},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        project.refresh_from_db()
+        self.assertTrue(project.image.name.startswith("startups/"))
+        self.assertTrue(project.image.storage.exists(project.image.name))
+
+    def test_other_student_cannot_replace_startup_image(self):
+        project = StartupProject.objects.create(
+            title="Protected image",
+            summary="Project",
+            owner=self.owner,
+        )
+        self.client.force_authenticate(self.viewer)
+        response = self.client.patch(
+            f"/api/startups/{project.id}/",
+            {"image": self.png_upload("unauthorized.png")},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 403)
+        project.refresh_from_db()
+        self.assertFalse(project.image)
+
     def test_upload_rejects_invalid_image_content(self):
         response = self.client.post(
             "/api/startups/",
