@@ -335,44 +335,16 @@ const AdminApp = {
     }
   },
 
-  renderGroups() {
-    const db = Store.get();
-    const tutors = db.users.filter(u => u.role === 'tutor' && u.status === 'active');
-
-    const html = `
+  async renderGroups() {
+    UI.renderShell('groups', `
       <div class="page-header">
         <div>
           <h1 class="page-title">Guruhlar boshqaruvi</h1>
-          <p class="page-subtitle">Universitet guruhlarini yaratish va tyutorlarga biriktirish / qayta biriktirish</p>
+          <p class="page-subtitle">SQLite bazasidagi guruhlar va tyutor biriktirishlarini boshqarish</p>
         </div>
         <button class="btn btn-primary" onclick="UI.openModal('group-modal')"><i data-lucide="plus"></i> Yangi guruh yaratish</button>
       </div>
-
-      <div class="grid-3">
-        ${db.groups.map(g => {
-          const stuCount = db.users.filter(u => u.role === 'student' && u.group_id === g.id).length;
-          return `
-            <div class="card card-hover">
-              <div class="flex-between mb-2">
-                <span class="badge badge-primary">${g.course}-kurs</span>
-                <span class="fw-700 text-sm">${stuCount} talaba</span>
-              </div>
-              <h3 style="font-size:18px;font-weight:800;">${g.name}</h3>
-              <p class="text-muted text-sm mb-3">${g.direction}</p>
-
-              <div class="form-group">
-                <label class="form-label text-sm">Mas’ul tyutor (Qayta biriktirish)</label>
-                <select class="form-control" onchange="AdminApp.reassignGroup('${g.id}', this.value)">
-                  <option value="">-- Tyutor tanlang --</option>
-                  ${tutors.map(t => `<option value="${t.id}" ${g.tutor_id === t.id ? 'selected' : ''}>${t.full_name}</option>`).join('')}
-                </select>
-              </div>
-              <div class="text-muted text-sm">Guruh sardori: <b>${g.leader_name || 'Tayinlanmagan'}</b></div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-
+      <div id="admin-groups-list"><div class="card">Guruhlar yuklanmoqda...</div></div>
       <div class="modal-backdrop" id="group-modal">
         <div class="modal-box">
           <div class="modal-header">
@@ -384,74 +356,151 @@ const AdminApp = {
               <div class="form-row">
                 <div class="form-group">
                   <label class="form-label">Guruh nomi</label>
-                  <input type="text" id="grp-name" class="form-control" required placeholder="Masalan: 202-guruh">
+                  <input type="text" id="grp-name" class="form-control" required placeholder="Masalan: 109-guruh">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Kurs</label>
                   <select id="grp-course" class="form-control">
-                    <option value="1">1-kurs</option>
-                    <option value="2">2-kurs</option>
-                    <option value="3">3-kurs</option>
-                    <option value="4">4-kurs</option>
+                    <option value="1">1-kurs</option><option value="2">2-kurs</option>
+                    <option value="3">3-kurs</option><option value="4">4-kurs</option>
                   </select>
                 </div>
               </div>
               <div class="form-group">
                 <label class="form-label">Ta’lim yo‘nalishi</label>
-                <select id="grp-direction" class="form-control">
-                  <option value="Dasturiy injiniring">Dasturiy injiniring</option>
-                  <option value="Sun’iy intellekt">Sun’iy intellekt</option>
-                  <option value="Kompyuter injiniringi">Kompyuter injiniringi</option>
-                </select>
+                <select id="grp-direction" class="form-control" required><option value="">Yo‘nalishlar yuklanmoqda...</option></select>
               </div>
               <div class="form-group">
                 <label class="form-label">Mas’ul tyutor</label>
-                <select id="grp-tutor" class="form-control">
-                  ${tutors.map(t => `<option value="${t.id}">${t.full_name}</option>`).join('')}
-                </select>
+                <select id="grp-tutor" class="form-control"><option value="">Tyutorsiz yaratish</option></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">O‘quv yili</label>
+                <input type="text" id="grp-year" class="form-control" placeholder="2026-2027">
               </div>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" onclick="UI.closeModal('group-modal')">Bekor qilish</button>
-              <button type="submit" class="btn btn-primary">Guruhni yaratish</button>
+              <button type="submit" class="btn btn-primary" id="create-group-button">Guruhni yaratish</button>
             </div>
           </form>
         </div>
       </div>
-    `;
-    UI.renderShell('groups', html);
+    `);
+
+    const unwrap = response => Array.isArray(response) ? response : (response?.results || []);
+    try {
+      const [groupsResponse, tutorsResponse, assignmentsResponse, directionsResponse] = await Promise.all([
+        UniHubAPI.get('groups/'), UniHubAPI.get('tutors/'),
+        UniHubAPI.get('tutor-groups/'), UniHubAPI.get('directions/')
+      ]);
+      this.groups = unwrap(groupsResponse);
+      this.tutors = unwrap(tutorsResponse);
+      this.groupAssignments = unwrap(assignmentsResponse);
+      this.directions = unwrap(directionsResponse);
+
+      const directionById = new Map(this.directions.map(item => [String(item.id), item]));
+      const tutorById = new Map(this.tutors.map(item => [String(item.id), item]));
+      const directionSelect = document.getElementById('grp-direction');
+      const tutorSelect = document.getElementById('grp-tutor');
+      if (directionSelect) directionSelect.innerHTML =
+        '<option value="">Yo‘nalishni tanlang</option>' + this.directions.map(d =>
+          `<option value="${d.id}">${this.escapeHtml(d.name)}</option>`).join('');
+      if (tutorSelect) tutorSelect.innerHTML =
+        '<option value="">Tyutorsiz yaratish</option>' + this.tutors.filter(t => t.status === 'active').map(t =>
+          `<option value="${t.id}">${this.escapeHtml(t.full_name)} (${this.escapeHtml(t.username)})</option>`).join('');
+
+      const host = document.getElementById('admin-groups-list');
+      if (!host) return;
+      if (!this.groups.length) {
+        host.innerHTML = '<div class="card text-muted">Bazaga hali guruh kiritilmagan.</div>';
+        return;
+      }
+      host.innerHTML = `<div class="grid-3">${this.groups.map(group => {
+        const assignments = this.groupAssignments.filter(item => String(item.group) === String(group.id));
+        const assignedTutorIds = new Set(assignments.map(item => String(item.tutor)));
+        const assignedNames = [...assignedTutorIds].map(id => tutorById.get(id)?.full_name || 'Noma’lum tyutor');
+        const direction = directionById.get(String(group.direction));
+        const selectedTutor = assignments.length ? String(assignments[0].tutor) : '';
+        const studentCount = group.student_count ?? '—';
+        return `
+          <div class="card card-hover">
+            <div class="flex-between mb-2">
+              <span class="badge badge-primary">${group.course}-kurs</span>
+              <span class="fw-700 text-sm">${studentCount} talaba</span>
+            </div>
+            <h3 style="font-size:18px;font-weight:800;">${this.escapeHtml(group.name)}</h3>
+            <p class="text-muted text-sm mb-3">${this.escapeHtml(direction?.name || group.direction_name || 'Yo‘nalish ko‘rsatilmagan')}</p>
+            <div class="form-group">
+              <label class="form-label text-sm">Mas’ul tyutor</label>
+              <select class="form-control" onchange="AdminApp.reassignGroup('${group.id}', this.value)">
+                <option value="">— Biriktirilmagan —</option>
+                ${this.tutors.filter(t => t.status === 'active').map(t =>
+                  `<option value="${t.id}" ${selectedTutor === String(t.id) ? 'selected' : ''}>${this.escapeHtml(t.full_name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="text-muted text-sm">Biriktirilgan tyutor: <b>${this.escapeHtml(assignedNames.join(', ') || 'Yo‘q')}</b></div>
+          </div>`;
+      }).join('')}</div>`;
+    } catch (error) {
+      const host = document.getElementById('admin-groups-list');
+      if (host) host.innerHTML = `<div class="card text-danger">Guruhlarni yuklab bo‘lmadi: ${this.escapeHtml(error.message)}</div>`;
+      UI.toast('Guruhlar yoki tyutorlar ro‘yxatini yuklashda xatolik: ' + error.message);
+    }
   },
 
-  createGroup(e) {
+  async createGroup(e) {
     e.preventDefault();
-    const db = Store.get();
-    const name = document.getElementById('grp-name').value.trim();
-    const tutor_id = document.getElementById('grp-tutor').value;
-    db.groups.push({
-      id: 'grp-' + Date.now(),
-      name,
-      faculty: 'Sun’iy intellekt va raqamli texnologiyalar',
-      direction: document.getElementById('grp-direction').value,
+    const button = document.getElementById('create-group-button');
+    const payload = {
+      name: document.getElementById('grp-name').value.trim(),
       course: Number(document.getElementById('grp-course').value),
-      tutor_id,
-      leader_name: 'Tayinlanmagan'
-    });
-    Store.save(db);
-    Store.logActivity(this.user.full_name, `Yangi guruh yaratdi: ${name}`);
-    UI.closeModal('group-modal');
-    UI.toast(`${name} muvaffaqiyatli yaratildi`);
-    this.renderGroups();
+      direction: Number(document.getElementById('grp-direction').value),
+      academic_year: document.getElementById('grp-year').value.trim()
+    };
+    const tutorId = document.getElementById('grp-tutor').value;
+    if (!payload.name || !payload.direction) {
+      UI.toast('Guruh nomi va ta’lim yo‘nalishini tanlang.');
+      return;
+    }
+    button.disabled = true;
+    try {
+      const group = await UniHubAPI.post('groups/', payload);
+      if (tutorId) {
+        await UniHubAPI.post('tutor-groups/', { group: group.id, tutor: Number(tutorId), is_primary: true });
+      }
+      UI.closeModal('group-modal');
+      UI.toast(tutorId ? 'Guruh yaratildi va tyutorga biriktirildi.' : 'Guruh yaratildi.');
+      await this.renderGroups();
+    } catch (error) {
+      UI.toast('Guruhni yaratishda xatolik: ' + error.message);
+    } finally {
+      button.disabled = false;
+    }
   },
 
-  reassignGroup(groupId, newTutorId) {
-    const db = Store.get();
-    const grp = db.groups.find(g => g.id === groupId);
-    if (!grp) return;
-    grp.tutor_id = newTutorId;
-    Store.save(db);
-    const tut = Store.getUserById(newTutorId);
-    Store.logActivity(this.user.full_name, `${grp.name} tyutorini o‘zgartirdi: ${tut ? tut.full_name : 'Biriktirilmagan'}`);
-    UI.toast(`${grp.name} yangi tyutorga biriktirildi`);
+  async reassignGroup(groupId, newTutorId) {
+    const current = (this.groupAssignments || []).filter(item => String(item.group) === String(groupId));
+    const target = newTutorId ? String(newTutorId) : '';
+    if (current.length === 1 && String(current[0].tutor) === target) return;
+    try {
+      // Avval yangi biriktirishni yaratamiz; muvaffaqiyatsiz bo‘lsa eski biriktirish saqlanadi.
+      if (target && !current.some(item => String(item.tutor) === target)) {
+        await UniHubAPI.post('tutor-groups/', {
+          group: Number(groupId), tutor: Number(target), is_primary: true
+        });
+      }
+      for (const assignment of current) {
+        if (!target || String(assignment.tutor) !== target) {
+          await UniHubAPI.delete('tutor-groups/' + assignment.id + '/');
+        }
+      }
+      UI.toast(target ? 'Guruh tyutorga biriktirildi.' : 'Guruh tyutordan ajratildi.');
+      await this.renderGroups();
+    } catch (error) {
+      UI.toast('Tyutorni biriktirib bo‘lmadi: ' + error.message);
+      await this.renderGroups();
+    }
   },
 
   renderStudents() {
