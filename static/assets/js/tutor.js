@@ -243,13 +243,20 @@ const TutorApp = {
   renderStudents() {
     const db = Store.get();
     const myGroups = this.getMyGroups();
-    const myStudents = this.getMyStudents();
+    const allStudents = this.getMyStudents();
+    const requestedGroupId = new URLSearchParams(window.location.search).get('group');
+    const selectedGroup = requestedGroupId
+      ? myGroups.find(group => String(group.id) === String(requestedGroupId))
+      : null;
+    const myStudents = selectedGroup
+      ? allStudents.filter(student => String(student.group_id) === String(selectedGroup.id))
+      : allStudents;
 
     const html = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Talabalar, Faollik va Startaplar boshqaruvi</h1>
-          <p class="page-subtitle">Talaba qo‘shish, tahrirlash, guruhlararo ko‘chirish va Excel/CSV import</p>
+          <h1 class="page-title">${selectedGroup ? selectedGroup.name + ' guruhi talabalari' : 'Talabalar, Faollik va Startaplar boshqaruvi'}</h1>
+          <p class="page-subtitle">${selectedGroup ? 'Faqat ushbu guruhga biriktirilgan talabalar ko‘rsatilmoqda.' : 'Talaba qo‘shish, tahrirlash, guruhlararo ko‘chirish va Excel/CSV import'}</p>
         </div>
         <div class="header-actions">
           <button class="btn btn-secondary" onclick="UI.openModal('import-modal')"><i data-lucide="upload"></i> Excel/CSV import</button>
@@ -258,7 +265,7 @@ const TutorApp = {
       </div>
 
       <div class="card mb-3">
-        <div class="card-header"><span class="card-title">Guruh talabalari ro‘yxati (${myStudents.length})</span></div>
+        <div class="card-header"><span class="card-title">${selectedGroup ? selectedGroup.name + " guruhi" : "Barcha biriktirilgan guruhlar"} — ${myStudents.length} nafar talaba</span><a href="students.html" class="text-sm fw-600" style="color:var(--primary);">${selectedGroup ? "Barcha guruhlar" : "Filtrni tozalash"} →</a></div>
         <div class="table-wrap">
           <table>
             <thead>
