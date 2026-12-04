@@ -220,45 +220,63 @@ const StudentApp = {
   },
 
   renderGroup() {
-    const db = Store.get();
-    const grp = Store.getGroupById(this.user.group_id) || (this.user.group_id ? { id: this.user.group_id, name: this.user.group_name || '', direction: this.user.direction || '', tutor_id: null } : null);
-    const tutor = grp ? Store.getUserById(grp.tutor_id) : null;
-    const classmates = db.users.filter(u => u.role === 'student' && u.group_id === this.user.group_id);
+    const grp = this.user.group_id ? {
+      id: this.user.group_id,
+      name: this.user.group_name || '',
+      direction: this.user.direction || ''
+    } : null;
+    const tutor = this.user.group_tutor || null;
+    const classmates = Array.isArray(this.user.classmates) ? this.user.classmates : [];
 
     const html = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Mening guruhim — ${grp ? grp.name : ''}</h1>
-          <p class="page-subtitle">${grp ? grp.direction : ''} • Guruh tyutori: ${tutor ? tutor.full_name : '-'}</p>
+          <h1 class="page-title">Mening guruhim — ${grp ? grp.name : 'Guruh biriktirilmagan'}</h1>
+          <p class="page-subtitle">${grp ? grp.direction : ''} • Kursdoshlar: ${classmates.length + 1}</p>
         </div>
       </div>
 
-      <div class="grid-3">
-        ${classmates.map(c => {
-          const isFollowing = (this.user.following || []).includes(c.id);
-          return `
+      <div class="card mb-3">
+        <div class="card-header"><span class="card-title">Mening tyutorim</span></div>
+        ${tutor ? `
+          <div class="flex-center" style="justify-content:flex-start;gap:14px;">
+            ${UI.renderAvatar(tutor, 'avatar-lg')}
+            <div>
+              <div class="fw-700">${tutor.full_name}</div>
+              <div class="text-muted text-sm">${tutor.position || 'Guruh tyutori'}</div>
+              ${tutor.phone ? `<div class="text-sm mt-1">${tutor.phone}</div>` : ''}
+              ${tutor.email ? `<div class="text-sm">${tutor.email}</div>` : ''}
+            </div>
+          </div>
+        ` : '<p class="text-muted text-sm">Guruhingizga hali tyutor biriktirilmagan. Administratorga murojaat qiling.</p>'}
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Mening kursdoshlarim</span>
+          <span class="badge badge-primary">${classmates.length + 1} talaba</span>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <div class="flex-center" style="justify-content:flex-start;gap:10px;">
+              ${UI.renderAvatar(this.user, 'avatar-md')}
+              <div><div class="fw-700">${this.user.full_name}</div><div class="text-muted text-sm">Siz</div></div>
+            </div>
+          </div>
+          ${classmates.map(c => `
             <div class="card">
-              <div class="flex-between mb-2">
-                <div class="flex-center">
-                  ${UI.renderAvatar(c)}
-                  <div>
-                    <div class="fw-700">${c.full_name}</div>
-                    <div class="text-muted text-sm">${c.online ? '🟢 Onlayn' : '⚪ Oflayn'}</div>
-                  </div>
+              <div class="flex-center" style="justify-content:flex-start;gap:10px;">
+                ${UI.renderAvatar(c, 'avatar-md')}
+                <div>
+                  <div class="fw-700">${c.full_name}</div>
+                  <div class="text-muted text-sm">${c.course ? c.course + '-kurs' : 'Kursdosh'}</div>
                 </div>
               </div>
-              <p class="text-muted text-sm mb-3">${c.bio || 'UniHub talabasi'}</p>
-              <div class="flex-between">
-                <span class="badge badge-primary">${Store.getStudentStartupsCount(c.id)} startap</span>
-                ${c.id !== this.user.id ? `
-                  <button class="btn ${isFollowing ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="StudentApp.toggleFollow('${c.id}', 'group')">
-                    ${isFollowing ? 'Obuna bo‘lingan' : 'Obuna bo‘lish'}
-                  </button>
-                ` : '<span class="badge badge-neutral">Siz</span>'}
-              </div>
+              ${c.bio ? `<p class="text-muted text-sm mt-2">${c.bio}</p>` : ''}
             </div>
-          `;
-        }).join('')}
+          `).join('')}
+        </div>
+        ${classmates.length ? '' : '<p class="text-muted text-sm mt-2">Hozircha guruhingizda boshqa talaba profili mavjud emas.</p>'}
       </div>
     `;
     UI.renderShell('group', html);
