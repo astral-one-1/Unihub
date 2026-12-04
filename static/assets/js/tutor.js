@@ -46,6 +46,8 @@ const TutorApp = {
         ...student,
         id: String(student.id),
         group_id: String(student.group),
+        avatar: student.avatar || '',
+        avatar_border_color: student.avatar_border_color || '',
         student_id_num: student.student_number,
         full_name: student.full_name,
         phone: student.phone || '',
