@@ -6,7 +6,7 @@ Ushbu paket original UniHub HTML/CSS/JavaScript interfeyslarini Django templates
 - Python 3.11+
 - Django 5.2
 - Django REST Framework
-- PostgreSQL (sozlamalar `.env` orqali o‘qiladi)
+- SQLite3 (lokal `db.sqlite3` fayli)
 - `django-filter`, `Pillow`, `openpyxl`
 
 ## Setup (Windows CMD)
@@ -16,16 +16,16 @@ py -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env
 ```
-`.env` ichida PostgreSQL sozlamalarini kiriting (`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`). Ushbu loyiha uchun PostgreSQL porti `8000` qilib belgilangan (`DB_PORT=8000`); pgAdmin/PostgreSQL serveringiz ham shu portda tinglayotgan bo‘lishi kerak. Keyin:
+Loyiha hozir SQLite3 (`db.sqlite3`) bilan ishlaydi. PostgreSQL/pgAdmin ulanish sozlamalari bu konfiguratsiyada ishlatilmaydi. Keyin:
 ```bat
 py manage.py makemigrations
 py manage.py migrate
 py manage.py create_admin
-py manage.py runserver 8001
+py manage.py runserver 8000
 ```
 
 ## URLlar
-- Login: `http://127.0.0.1:8001/login.html`
+- Login: `http://127.0.0.1:8000/login.html`
 - Admin frontend: `/admin/dashboard.html`
 - Tutor frontend: `/tutor/dashboard.html`
 - Student frontend: `/student/dashboard.html`
