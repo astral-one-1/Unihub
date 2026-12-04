@@ -35,8 +35,10 @@
     }
 
     /* Small Santa hat on the UniHub graduation-cap logo, across all roles. */
-    .brand-logo .brand-icon { position: relative; overflow: visible; }
-    .brand-logo .brand-icon::before {
+    .brand-logo .brand-icon,
+    .auth-banner .flex-center > div { position: relative; overflow: visible; }
+    .brand-logo .brand-icon::before,
+    .auth-banner .flex-center > div::before {
       content: '';
       position: absolute;
       z-index: 2;
@@ -50,7 +52,8 @@
       filter: drop-shadow(0 1px 1px rgba(0,0,0,.18));
       pointer-events: none;
     }
-    .brand-logo .brand-icon::after {
+    .brand-logo .brand-icon::after,
+    .auth-banner .flex-center > div::after {
       content: '';
       position: absolute;
       z-index: 3;
