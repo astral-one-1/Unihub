@@ -21,11 +21,11 @@ copy .env.example .env
 py manage.py makemigrations
 py manage.py migrate
 py manage.py create_admin
-py manage.py runserver
+py manage.py runserver 8001
 ```
 
 ## URLlar
-- Login: `http://127.0.0.1:8000/login.html`
+- Login: `http://127.0.0.1:8001/login.html`
 - Admin frontend: `/admin/dashboard.html`
 - Tutor frontend: `/tutor/dashboard.html`
 - Student frontend: `/student/dashboard.html`
