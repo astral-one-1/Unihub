@@ -655,7 +655,10 @@ class StartupProjectViewSet(viewsets.ModelViewSet):
                 self.request.user.role == "admin" or
                 serializer.instance.owner_id == self.request.user.id):
             raise PermissionDenied("Faqat loyiha egasi loyihani tahrirlashi mumkin.")
-        serializer.save()
+        old_image = serializer.instance.image
+        project = serializer.save()
+        if old_image and old_image.name != (project.image.name if project.image else ""):
+            old_image.storage.delete(old_image.name)
 
     def perform_destroy(self, instance):
         if not (self.request.user.is_superuser or
