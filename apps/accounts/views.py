@@ -1,5 +1,6 @@
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
+from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponseNotAllowed
 from django.shortcuts import render, redirect
@@ -27,6 +28,7 @@ def frontend_user_payload(user):
         "avatar": user.avatar.url if user.avatar else "",
         "avatar_border_color": user.avatar_border_color,
         "status": "active" if user.is_active else "inactive",
+        "must_change_password": user.must_change_password,
     }
     if user.role == "student":
         profile = getattr(user, "student_profile", None)
@@ -84,7 +86,7 @@ def frontend_user_payload(user):
 @ensure_csrf_cookie
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect("dashboard")
+        return redirect("password_change" if request.user.must_change_password else "dashboard")
     form = UniHubLoginForm(request, data=request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.get_user()
@@ -94,11 +96,13 @@ def login_view(request):
             messages.error(request, "Hisob uchun ruxsat etilgan rol belgilanmagan.")
         else:
             login(request, user)
-            return redirect("dashboard")
+            return redirect("password_change" if user.must_change_password else "dashboard")
     return render(request, "accounts/login.html", {"form": form})
 
 @login_required
 def dashboard(request):
+    if request.user.must_change_password:
+        return redirect("password_change")
     role = "admin" if request.user.is_superuser else request.user.role
     if role not in ROLE_PAGES:
         logout(request)
@@ -107,6 +111,8 @@ def dashboard(request):
 
 @login_required
 def role_page(request, role, page):
+    if request.user.must_change_password:
+        return redirect("password_change")
     effective_role = "admin" if request.user.is_superuser else request.user.role
     if role != effective_role:
         return redirect(f"/{effective_role}/dashboard.html")
@@ -172,3 +178,21 @@ def avatar_upload_view(request):
     if old_name and old_name != request.user.avatar.name:
         request.user.avatar.storage.delete(old_name)
     return JsonResponse({"avatar": avatar_url, "detail": "Profil rasmi muvaffaqiyatli yangilandi."})
+
+
+
+@login_required
+def password_change_view(request):
+    if not request.user.must_change_password:
+        return redirect("dashboard")
+
+    form = SetPasswordForm(request.user, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        user.must_change_password = False
+        user.save(update_fields=["password", "must_change_password"])
+        update_session_auth_hash(request, user)
+        messages.success(request, "Parolingiz muvaffaqiyatli yangilandi. UniHub’ga xush kelibsiz!")
+        return redirect("dashboard")
+
+    return render(request, "accounts/password_change.html", {"form": form})
