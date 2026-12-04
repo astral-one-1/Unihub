@@ -54,8 +54,6 @@ def frontend_user_payload(user):
                     "full_name": tutor_user.full_name or tutor_user.username,
                     "username": tutor_user.username,
                     "position": assignment.tutor.position,
-                    "phone": tutor_user.phone,
-                    "email": tutor_user.email,
                     "avatar": tutor_user.avatar.url if tutor_user.avatar else "",
                     "avatar_border_color": tutor_user.avatar_border_color,
                 }
