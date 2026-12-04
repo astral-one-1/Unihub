@@ -540,7 +540,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         user = self.request.user
         queryset = Application.objects.select_related(
             "student", "student__user", "student__group", "assigned_tutor"
-        )
+        ).order_by("-created_at", "-pk")
         if user.is_superuser or user.role == "admin":
             return queryset
         if user.role == "student":
