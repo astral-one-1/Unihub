@@ -1,4 +1,6 @@
 from rest_framework import serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 from django.db import transaction, models
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -624,7 +626,19 @@ class StartupProjectViewSet(viewsets.ModelViewSet):
         return [DenyAll()]
 
     def perform_create(self, serializer):
+        if self.request.user.role != "student":
+            raise PermissionDenied("Startapni faqat talabalar yaratishi mumkin.")
         serializer.save(owner=self.request.user)
+
+    @action(detail=True, methods=["post"], url_path="join")
+    def join(self, request, pk=None):
+        if request.user.role != "student":
+            raise PermissionDenied("Jamoaga faqat talabalar qo‘shilishi mumkin.")
+        project = self.get_object()
+        if project.owner_id == request.user.id:
+            return Response(self.get_serializer(project).data)
+        project.members.add(request.user)
+        return Response(self.get_serializer(project).data)
 
     def perform_update(self, serializer):
         if not (self.request.user.is_superuser or
