@@ -2,6 +2,24 @@ const StudentApp = {
   async init(page) {
     this.user = UI.requireAuth('student');
     if (!this.user) return;
+    if (page === 'startups') {
+      try {
+        const response = await UniHubAPI.get('startups/');
+        const projects = Array.isArray(response) ? response : (response.results || []);
+        this.backendStartups = projects.map(project => ({
+          ...project,
+          id: String(project.id),
+          owner: String(project.owner),
+          members: (project.members || []).map(id => String(id)),
+          category: (project.skills_needed || [])[0] || 'IT va texnologiyalar',
+          status_label: ({idea: 'G‘oya', recruiting: 'Jamoa yig‘moqda', active: 'Faol', completed: 'Yakunlangan'})[project.status] || project.status
+        }));
+      } catch (error) {
+        console.error('Startaplarni backenddan yuklashda xatolik:', error);
+        this.backendStartups = [];
+        UI.toast('Startaplarni yuklab bo‘lmadi: ' + error.message, 'error');
+      }
+    }
     if (page === 'surveys' || page === 'dashboard') {
       try {
         const [surveysResponse, submissionsResponse] = await Promise.all([
@@ -545,8 +563,9 @@ const StudentApp = {
   },
 
   renderStartups() {
+    const projects = this.backendStartups || [];
     const db = Store.get();
-    const otherStudents = db.users.filter(u => u.role === 'student' && u.id !== this.user.id);
+    const otherStudents = db.users.filter(u => u.role === 'student' && String(u.id) !== String(this.user.id));
 
     const html = `
       <div class="page-header">
@@ -558,34 +577,34 @@ const StudentApp = {
       </div>
 
       <div class="grid-2">
-        ${db.startups.map(stp => {
-          const isMember = stp.members.includes(this.user.id);
+        ${projects.map(stp => {
+          const isMember = stp.owner === String(this.user.id) || stp.members.includes(String(this.user.id));
+          const memberNames = stp.members.map(mid => {
+            const member = Store.getUserById(mid);
+            return member ? member.full_name : (mid === String(this.user.id) ? this.user.full_name : '');
+          }).filter(Boolean);
           return `
             <div class="card">
               <div class="flex-between mb-2">
                 <span class="badge badge-primary">${stp.category}</span>
-                <span class="badge badge-success">${stp.status}</span>
+                <span class="badge badge-success">${stp.status_label}</span>
               </div>
               <h3 style="font-size:17px;font-weight:800;">${stp.title}</h3>
-              <p class="text-muted text-sm mt-1 mb-3">${stp.description}</p>
-              ${stp.image ? `<img src="${stp.image}" class="post-image" alt="Startap">` : ''}
+              <p class="text-muted text-sm mt-1 mb-3">${stp.description || stp.summary || ''}</p>
               <div class="mb-3">
-                <div class="text-sm fw-600 mb-1">Jamoa a’zolari (${stp.members.length} nafar):</div>
+                <div class="text-sm fw-600 mb-1">Jamoa a’zolari (${memberNames.length} nafar):</div>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                  ${stp.members.map(mid => {
-                    const m = Store.getUserById(mid);
-                    return m ? `<span class="badge badge-neutral">${m.full_name} (${Store.getStudentStartupsCount(m.id)} loyiha)</span>` : '';
-                  }).join('')}
+                  ${memberNames.map(name => `<span class="badge badge-neutral">${name}</span>`).join('')}
                 </div>
               </div>
               <div class="flex-between">
-                <a href="${stp.link}" target="_blank" class="text-sm fw-600" style="color:var(--primary);">Loyiha havolasi ↗</a>
+                <span class="text-muted text-sm">Loyiha egasi: ${stp.owner === String(this.user.id) ? 'Siz' : (Store.getUserById(stp.owner)?.full_name || 'Talaba')}</span>
                 ${!isMember ? `<button class="btn btn-secondary btn-sm" onclick="StudentApp.joinStartup('${stp.id}')">Jamoaga qo‘shilish</button>` :
                   `<span class="badge badge-success">Jamoa a’zosisiz</span>`}
               </div>
             </div>
           `;
-        }).join('')}
+        }).join('') || '<div class="card"><p class="text-muted">Hozircha startap loyihalari mavjud emas. Birinchi loyihani siz yarating.</p></div>'}
       </div>
 
       <div class="modal-backdrop" id="startup-modal">
@@ -598,22 +617,16 @@ const StudentApp = {
             <div class="modal-body" style="flex:1;min-height:0;overflow-y:auto;">
               <div class="form-group">
                 <label class="form-label">Startap nomi</label>
-                <input type="text" id="stp-title" class="form-control" required placeholder="Masalan: EduPath AI">
+                <input type="text" id="stp-title" class="form-control" required maxlength="200" placeholder="Masalan: EduPath AI">
               </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label">Kategoriya</label>
-                  <select id="stp-cat" class="form-control">
-                    <option>IT va texnologiyalar</option>
-                    <option>Sun’iy intellekt</option>
-                    <option>EdTech</option>
-                    <option>Ijtimoiy loyiha</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Loyiha havolasi (GitHub / portfolio)</label>
-                  <input type="url" id="stp-link" class="form-control" placeholder="https://github.com/loyiha">
-                </div>
+              <div class="form-group">
+                <label class="form-label">Kategoriya</label>
+                <select id="stp-cat" class="form-control">
+                  <option>IT va texnologiyalar</option>
+                  <option>Sun’iy intellekt</option>
+                  <option>EdTech</option>
+                  <option>Ijtimoiy loyiha</option>
+                </select>
               </div>
               <div class="form-group">
                 <label class="form-label">Loyiha tavsifi</label>
@@ -624,19 +637,16 @@ const StudentApp = {
                 <div style="display:flex;flex-direction:column;gap:6px;max-height:130px;overflow-y:auto;padding:8px;border:1px solid var(--border);border-radius:10px;">
                   ${otherStudents.map(s => `
                     <label class="flex-center text-sm">
-                      <input type="checkbox" name="stp-member" value="${s.id}"> ${s.full_name} (${Store.getGroupById(s.group_id)?.name})
+                      <input type="checkbox" name="stp-member" value="${s.id}"> ${s.full_name}
                     </label>
                   `).join('')}
                 </div>
               </div>
-              <div class="form-group">
-                <label class="form-label">Loyiha rasmi (Ixtiyoriy)</label>
-                <input type="file" id="stp-img" accept="image/*" class="form-control">
-              </div>
+              <p class="text-muted text-sm">Loyiha serverda saqlanadi va boshqa talabalar sahifasida ham ko‘rinadi.</p>
             </div>
             <div class="modal-footer" style="position:sticky;bottom:0;flex-shrink:0;background:var(--surface);z-index:2;">
               <button type="button" class="btn btn-secondary" onclick="UI.closeModal('startup-modal')">Bekor qilish</button>
-              <button type="submit" class="btn btn-primary" style="min-width:170px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;">Startapni yaratish</button>
+              <button type="submit" id="startup-submit-btn" class="btn btn-primary" style="min-width:170px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;">Startapni yaratish</button>
             </div>
           </form>
         </div>
@@ -645,47 +655,71 @@ const StudentApp = {
     UI.renderShell('startups', html);
   },
 
-  createStartup(e) {
+  async createStartup(e) {
     e.preventDefault();
-    const invited = Array.from(document.querySelectorAll('input[name="stp-member"]:checked')).map(c => c.value);
-    const members = Array.from(new Set([this.user.id, ...invited]));
-    const fileInput = document.getElementById('stp-img');
-    const saveStp = (imgData = '') => {
-      const db = Store.get();
+    const button = document.getElementById('startup-submit-btn');
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Saqlanmoqda...';
+    }
+    try {
       const title = document.getElementById('stp-title').value.trim();
-      db.startups.unshift({
-        id: 'stp-' + Date.now(),
+      const description = document.getElementById('stp-desc').value.trim();
+      const category = document.getElementById('stp-cat').value;
+      const invited = Array.from(document.querySelectorAll('input[name="stp-member"]:checked'))
+        .map(input => Number(input.value)).filter(Number.isInteger);
+      const memberIds = Array.from(new Set([Number(this.user.id), ...invited])).filter(Number.isInteger);
+
+      const created = await UniHubAPI.post('startups/', {
         title,
-        category: document.getElementById('stp-cat').value,
-        description: document.getElementById('stp-desc').value.trim(),
-        link: document.getElementById('stp-link').value.trim(),
-        image: imgData,
-        creator_id: this.user.id,
-        members,
-        status: 'Yangi startap',
-        created_at: '2026-11-28'
+        summary: description.slice(0, 300) || title,
+        description,
+        skills_needed: [category],
+        members: memberIds,
+        status: 'idea',
+        is_public: true
       });
-      Store.save(db);
-      Store.logActivity(this.user.full_name, `Yangi startap loyiha yaratdi: ${title}`);
+      const project = {
+        ...created,
+        id: String(created.id),
+        owner: String(created.owner),
+        members: (created.members || []).map(id => String(id)),
+        category: (created.skills_needed || [])[0] || category,
+        status_label: 'G‘oya'
+      };
+      this.backendStartups = [project, ...(this.backendStartups || []).filter(item => String(item.id) !== String(project.id))];
       UI.closeModal('startup-modal');
-      UI.toast('Startap loyiha va jamoa yaratildi!');
+      UI.toast('Startap muvaffaqiyatli serverga saqlandi!');
       this.renderStartups();
-    };
-    if (fileInput.files && fileInput.files[0]) {
-      UI.readFileAsDataURL(fileInput.files[0], saveStp);
-    } else {
-      saveStp('');
+    } catch (error) {
+      console.error('Startap yaratishda xatolik:', error);
+      UI.toast('Startap saqlanmadi: ' + error.message, 'error');
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Startapni yaratish';
+      }
     }
   },
 
-  joinStartup(stpId) {
-    const db = Store.get();
-    const stp = db.startups.find(s => s.id === stpId);
-    if (stp && !stp.members.includes(this.user.id)) {
-      stp.members.push(this.user.id);
-      Store.save(db);
-      UI.toast(`Siz “${stp.title}” jamoasiga qo‘shildingiz!`);
+  async joinStartup(stpId) {
+    try {
+      await UniHubAPI.post(`startups/${stpId}/join/`, {});
+      const response = await UniHubAPI.get('startups/');
+      const projects = Array.isArray(response) ? response : (response.results || []);
+      this.backendStartups = projects.map(project => ({
+        ...project,
+        id: String(project.id),
+        owner: String(project.owner),
+        members: (project.members || []).map(id => String(id)),
+        category: (project.skills_needed || [])[0] || 'IT va texnologiyalar',
+        status_label: ({idea: 'G‘oya', recruiting: 'Jamoa yig‘moqda', active: 'Faol', completed: 'Yakunlangan'})[project.status] || project.status
+      }));
+      UI.toast('Siz startap jamoasiga qo‘shildingiz!');
       this.renderStartups();
+    } catch (error) {
+      console.error('Startap jamoasiga qo‘shilishda xatolik:', error);
+      UI.toast('Jamoaga qo‘shib bo‘lmadi: ' + error.message, 'error');
     }
   },
 
