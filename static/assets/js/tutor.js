@@ -412,7 +412,7 @@ const TutorApp = {
             <button class="icon-btn" onclick="UI.closeModal('import-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
           </div>
           <div class="modal-body">
-            <p class="text-muted text-sm mb-3">CSV yoki XLSX fayl yuklang yoki tezkor demo ro‘yxatni import qiling.</p>
+            <p class="text-muted text-sm mb-3">CSV yoki XLSX fayl yuklang.</p>
             <div class="form-group">
               <label class="form-label">Qaysi guruhga yuklanadi?</label>
               <select id="import-group" class="form-control">
@@ -426,7 +426,6 @@ const TutorApp = {
           </div>
           <div class="modal-footer">
             <button class="btn btn-secondary" onclick="UI.closeModal('import-modal')">Yopish</button>
-            <button class="btn btn-primary" onclick="TutorApp.runDemoImport()">Demo talabalarni import qilish</button>
           </div>
         </div>
       </div>
@@ -551,9 +550,6 @@ const TutorApp = {
     }
   },
 
-  runDemoImport() {
-    UI.toast('Demo import backendga ulanmagan. Haqiqiy akkaunt yaratish uchun “Yangi talaba” bo‘limidan foydalaning.', 'warning');
-  },
   renderSurveys() {
     const db = Store.get();
     const mySurveys = this.backendSurveys || [];
