@@ -195,6 +195,16 @@ class ApiAccessScopeTests(TestCase):
         self.assertEqual(submission.survey_id, survey.id)
         self.assertEqual(submission.status, "approved")
 
+    def test_student_cannot_create_conversation_with_unrelated_user(self):
+        self.client.force_authenticate(self.student_user)
+        response = self.client.post(
+            "/api/conversations/",
+            {"title": "Ruxsatsiz suhbat", "participants": [self.other_tutor.id]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Conversation.objects.count(), 0)
+
     def test_user_cannot_send_message_as_another_user(self):
         conversation = Conversation.objects.create(title="Suhbat")
         conversation.participants.add(self.student_user, self.tutor)
