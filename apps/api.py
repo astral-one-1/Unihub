@@ -719,9 +719,29 @@ class NotificationViewSet(viewsets.ModelViewSet):
         ).order_by("-created_at")
 
 
-class ConversationViewSet(viewsets.ReadOnlyModelViewSet):
-    serializer_class = serializer_for(Conversation)
+class ConversationSerializer(serializers.ModelSerializer):
+    participants = serializers.PrimaryKeyRelatedField(
+        many=True, queryset=User.objects.filter(is_active=True), required=False
+    )
+
+    class Meta:
+        model = Conversation
+        fields = ("id", "title", "participants", "created_at")
+        read_only_fields = ("id", "created_at")
+
+    @transaction.atomic
+    def create(self, validated_data):
+        participants = set(validated_data.pop("participants", []))
+        participants.add(self.context["request"].user)
+        conversation = Conversation.objects.create(**validated_data)
+        conversation.participants.set(participants)
+        return conversation
+
+
+class ConversationViewSet(viewsets.ModelViewSet):
+    serializer_class = ConversationSerializer
     permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
         return Conversation.objects.filter(
