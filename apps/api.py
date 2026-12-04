@@ -1,8 +1,9 @@
 from rest_framework import serializers, viewsets
-from django.db import transaction
+from django.db import transaction, models
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.permissions import IsAuthenticated, BasePermission
+from rest_framework.exceptions import PermissionDenied
 from apps.university.models import Faculty, Department, Direction, StudentGroup
 from apps.students.models import StudentProfile
 from apps.tutors.models import TutorProfile, TutorGroup
