@@ -7,6 +7,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 from django.urls import reverse
 from .forms import UniHubLoginForm
+from apps.students.models import StudentProfile
 
 ROLE_PAGES = {
     "admin": {"dashboard", "students", "tutors", "groups", "reports", "activity", "settings"},
@@ -39,7 +40,38 @@ def frontend_user_payload(user):
                 "faculty": profile.group.direction.department.faculty.name,
                 "skills": profile.skills,
                 "achievements": profile.achievements,
+                "group_tutor": None,
+                "classmates": [],
             })
+            # Talaba faqat o'z guruhidagi tyutor va kursdoshlarini ko'radi.
+            assignment = profile.group.tutor_assignments.select_related("tutor__user").filter(
+                tutor__user__is_active=True
+            ).order_by("-is_primary", "assigned_at").first()
+            if assignment:
+                tutor_user = assignment.tutor.user
+                data["group_tutor"] = {
+                    "id": str(tutor_user.pk),
+                    "full_name": tutor_user.full_name or tutor_user.username,
+                    "username": tutor_user.username,
+                    "position": assignment.tutor.position,
+                    "phone": tutor_user.phone,
+                    "email": tutor_user.email,
+                    "avatar": tutor_user.avatar.url if tutor_user.avatar else "",
+                    "avatar_border_color": tutor_user.avatar_border_color,
+                }
+            classmates = StudentProfile.objects.filter(
+                group_id=profile.group_id
+            ).exclude(user_id=user.pk).select_related("user").order_by("user__full_name")
+            data["classmates"] = [{
+                "id": str(item.user_id),
+                "full_name": item.user.full_name or item.user.username,
+                "username": item.user.username,
+                "student_id_num": item.student_number,
+                "course": item.course,
+                "bio": item.user.bio,
+                "avatar": item.user.avatar.url if item.user.avatar else "",
+                "avatar_border_color": item.user.avatar_border_color,
+            } for item in classmates]
     elif user.role == "tutor":
         profile = getattr(user, "tutor_profile", None)
         if profile:
