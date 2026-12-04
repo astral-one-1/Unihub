@@ -391,6 +391,7 @@ class StudentAccountSerializer(serializers.ModelSerializer):
             phone=phone,
             role=User.Role.STUDENT,
             is_active=True,
+            must_change_password=True,
         )
         account.set_password(password)
         account.save()
