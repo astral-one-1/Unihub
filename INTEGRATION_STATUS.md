@@ -11,8 +11,13 @@
 - UI logout Django sessiyasini POST orqali tugatadi.
 - Django admin URLi `/django-admin/` ga ko'chirildi, chunki `/admin/...` original frontend sahifalari uchun ishlatiladi.
 
-## Muhim cheklov — ma'lumotlar logikasi
-Original `admin.js`, `tutor.js`, `student.js`, `chat.js` sahifalarining katta qismi eski demo `Store` ma'lumotlar modeli va `localStorage` ga tayangan. Ushbu paket login/sahifalar marshrutlari/static fayllarni Django bilan ulaydi va API client beradi, lekin har bir modulning barcha CRUD amallari avtomatik ravishda REST API ga ko'chirilgan deb hisoblanmasin. Bu ish alohida modulma-modul yakunlanishi va API ruxsat testlaridan o'tishi kerak. Demo ma'lumotlari faqat frontend prototipining qolgan qismida ko'rinishi mumkin; backend autentifikatsiya manbai emas.
+## Demo ma’lumotlar va integratsiya holati
+- Faol frontendda demo loginlar, demo foydalanuvchilar, demo import/reset tugmalari va demo ma’lumot generatori olib tashlangan.
+- Browser localStorage'dagi eski `unihub_ecosystem_v1` demo bazasi `Store` orqali tozalanadi; autentifikatsiya faqat Django sessiyasidan olinadi.
+- Public repozitoriydan demo fixture fayli ham o‘chirildi. Joriy branchda demo fixture yo‘q.
+- Eski `frontend_original/` papkasi faqat UI arxivi. Uning login sahifasi demo autentifikatsiyasiz, Store esa bo‘sh holatda. Django sahifalari `templates/` va `static/` dagi faol fayllarni yuklaydi.
+- Admin, tutor, student va chat modullarining barcha CRUD amallari hali REST API ga to‘liq ko‘chirilmagan. Store'ga tayangan ayrim ekranlar bo‘sh ko‘rinishi yoki saqlamasligi mumkin; bu demo emas, integratsiya tugallanmaganini bildiradi.
+- `.env` ichida `DB_NAME` mavjud bo‘lsa PostgreSQL ishlatiladi; bo‘lmasa SQLite fallback qoladi.
 
 ## Ishga tushirish
 1. `.env.example` dan `.env` yarating va PostgreSQL sozlamalarini kiriting.
