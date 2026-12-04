@@ -631,10 +631,8 @@ class StartupProjectSerializer(serializers.ModelSerializer):
 
     def get_fields(self):
         fields = super().get_fields()
-        request = self.context.get("request")
-        if request and request.method in ("PUT", "PATCH"):
-            # Membership changes must go through the dedicated join endpoint.
-            fields["members"].read_only = True
+        # Membership changes must go through the dedicated join endpoint.
+        fields["members"].read_only = True
         return fields
 
     def validate_image(self, image):
