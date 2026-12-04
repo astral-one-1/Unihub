@@ -512,14 +512,313 @@ class TutorProfileViewSet(viewsets.ModelViewSet):
     queryset = TutorProfile.objects.select_related("user").all().order_by("user__full_name")
     serializer_class = TutorAccountSerializer
     permission_classes = [IsAuthenticated, IsUniHubAdmin]
+class ApplicationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Application
+        fields = "__all__"
+        read_only_fields = ("created_at", "updated_at")
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not user or not (user.is_superuser or user.role == "admin"):
+            fields["student"].read_only = True
+            fields["assigned_tutor"].read_only = True
+        if user and user.role == "student":
+            fields["status"].read_only = True
+            fields["tutor_comment"].read_only = True
+        return fields
+
+
+class ApplicationViewSet(viewsets.ModelViewSet):
+    serializer_class = ApplicationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = Application.objects.select_related(
+            "student", "student__user", "student__group", "assigned_tutor"
+        )
+        if user.is_superuser or user.role == "admin":
+            return queryset
+        if user.role == "student":
+            try:
+                return queryset.filter(student=user.student_profile)
+            except StudentProfile.DoesNotExist:
+                return queryset.none()
+        if user.role == "tutor":
+            # Tutor faqat o'ziga biriktirilgan arizalarni ko'radi.
+            return queryset.filter(assigned_tutor=user)
+        return queryset.none()
+
+    def get_permissions(self):
+        user = self.request.user
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsAuthenticated()]
+        if self.request.method == "POST" and user.role == "student":
+            return [IsAuthenticated()]
+        if self.request.method in ("PUT", "PATCH") and (
+            user.is_superuser or user.role in ("admin", "tutor")
+        ):
+            return [IsAuthenticated()]
+        if self.request.method == "DELETE" and (
+            user.is_superuser or user.role == "admin"
+        ):
+            return [IsAuthenticated()]
+        return [DenyAll()]
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        try:
+            student = user.student_profile
+        except StudentProfile.DoesNotExist:
+            raise PermissionDenied("Arizani faqat talaba yuborishi mumkin.")
+        serializer.save(student=student, status=Application.Status.SUBMITTED,
+                        assigned_tutor=None, tutor_comment="")
+
+
+class StartupProjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StartupProject
+        fields = "__all__"
+        read_only_fields = ("owner", "created_at")
+
+
+class StartupProjectViewSet(viewsets.ModelViewSet):
+    serializer_class = StartupProjectSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = StartupProject.objects.prefetch_related("members").filter(
+            models.Q(is_public=True) | models.Q(owner=user) | models.Q(members=user)
+        )
+        return queryset.distinct()
+
+    def get_permissions(self):
+        user = self.request.user
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsAuthenticated()]
+        if self.request.method == "POST":
+            return [IsAuthenticated()]
+        if self.request.method in ("PUT", "PATCH", "DELETE"):
+            return [IsAuthenticated()]
+        return [DenyAll()]
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
+    def perform_update(self, serializer):
+        if not (self.request.user.is_superuser or
+                self.request.user.role == "admin" or
+                serializer.instance.owner_id == self.request.user.id):
+            raise PermissionDenied("Faqat loyiha egasi loyihani tahrirlashi mumkin.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not (self.request.user.is_superuser or
+                self.request.user.role == "admin" or
+                instance.owner_id == self.request.user.id):
+            raise PermissionDenied("Faqat loyiha egasi loyihani o'chirishi mumkin.")
+        instance.delete()
+
+
+class SocialPostSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SocialPost
+        fields = "__all__"
+        read_only_fields = ("author", "created_at", "updated_at")
+
+
+class SocialPostViewSet(viewsets.ModelViewSet):
+    serializer_class = SocialPostSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        return SocialPost.objects.filter(
+            models.Q(is_published=True) | models.Q(author=user)
+        ).select_related("author").distinct()
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
+
+    def perform_update(self, serializer):
+        if not (self.request.user.is_superuser or
+                self.request.user.role == "admin" or
+                serializer.instance.author_id == self.request.user.id):
+            raise PermissionDenied("Faqat post muallifi uni tahrirlashi mumkin.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not (self.request.user.is_superuser or
+                self.request.user.role == "admin" or
+                instance.author_id == self.request.user.id):
+            raise PermissionDenied("Faqat post muallifi uni o'chirishi mumkin.")
+        instance.delete()
+
+
+class PostCommentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PostComment
+        fields = "__all__"
+        read_only_fields = ("author", "created_at")
+
+
+class PostCommentViewSet(viewsets.ModelViewSet):
+    serializer_class = PostCommentSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        visible_posts = SocialPost.objects.filter(
+            models.Q(is_published=True) | models.Q(author=user)
+        )
+        return PostComment.objects.filter(post__in=visible_posts).select_related(
+            "post", "author"
+        )
+
+    def perform_create(self, serializer):
+        post = serializer.validated_data["post"]
+        if not post.is_published and post.author_id != self.request.user.id:
+            raise PermissionDenied("Bu postga izoh yozish mumkin emas.")
+        serializer.save(author=self.request.user)
+
+    def perform_update(self, serializer):
+        if not (self.request.user.is_superuser or
+                self.request.user.role == "admin" or
+                serializer.instance.author_id == self.request.user.id):
+            raise PermissionDenied("Faqat izoh muallifi uni tahrirlashi mumkin.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if not (self.request.user.is_superuser or
+                self.request.user.role == "admin" or
+                instance.author_id == self.request.user.id):
+            raise PermissionDenied("Faqat izoh muallifi uni o'chirishi mumkin.")
+        instance.delete()
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = "__all__"
+        read_only_fields = ("recipient", "title", "message", "url", "created_at")
+
+
+class NotificationViewSet(viewsets.ModelViewSet):
+    serializer_class = NotificationSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_queryset(self):
+        return Notification.objects.filter(
+            recipient=self.request.user
+        ).order_by("-created_at")
+
+
+class ConversationViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = serializer_for(Conversation)
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Conversation.objects.filter(
+            participants=self.request.user
+        ).distinct().prefetch_related("participants")
+
+
+class MessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Message
+        fields = "__all__"
+        read_only_fields = ("sender", "read_by", "created_at")
+
+
+class MessageViewSet(viewsets.ModelViewSet):
+    serializer_class = MessageSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return Message.objects.filter(
+            conversation__participants=self.request.user
+        ).select_related("conversation", "sender").distinct()
+
+    def perform_create(self, serializer):
+        conversation = serializer.validated_data["conversation"]
+        if not conversation.participants.filter(pk=self.request.user.pk).exists():
+            raise PermissionDenied("Siz bu suhbat ishtirokchisi emassiz.")
+        serializer.save(sender=self.request.user)
+
+    def perform_update(self, serializer):
+        if serializer.instance.sender_id != self.request.user.id:
+            raise PermissionDenied("Faqat xabar muallifi uni tahrirlashi mumkin.")
+        conversation = serializer.validated_data.get(
+            "conversation", serializer.instance.conversation
+        )
+        if not conversation.participants.filter(pk=self.request.user.pk).exists():
+            raise PermissionDenied("Siz bu suhbat ishtirokchisi emassiz.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.sender_id != self.request.user.id and not (
+            self.request.user.is_superuser or self.request.user.role == "admin"
+        ):
+            raise PermissionDenied("Faqat xabar muallifi uni o'chirishi mumkin.")
+        instance.delete()
+
+
+class QuestionViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = serializer_for(Question)
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = Question.objects.select_related("survey")
+        if user.is_superuser or user.role == "admin":
+            return queryset
+        if user.role == "tutor":
+            return queryset.filter(survey__created_by=user)
+        if user.role == "student":
+            try:
+                return queryset.filter(
+                    survey__status=Survey.Status.PUBLISHED,
+                    survey__target_groups__id=user.student_profile.group_id,
+                ).distinct()
+            except StudentProfile.DoesNotExist:
+                return queryset.none()
+        return queryset.none()
+
+
+class AnswerViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = serializer_for(Answer)
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = Answer.objects.select_related(
+            "submission", "submission__student", "submission__survey", "question"
+        )
+        if user.is_superuser or user.role == "admin":
+            return queryset
+        if user.role == "tutor":
+            return queryset.filter(submission__survey__created_by=user)
+        if user.role == "student":
+            try:
+                return queryset.filter(submission__student=user.student_profile)
+            except StudentProfile.DoesNotExist:
+                return queryset.none()
+        return queryset.none()
+
+
 TutorGroupViewSet=build_viewset(TutorGroup,True)
-QuestionViewSet=build_viewset(Question)
-AnswerViewSet=build_viewset(Answer)
-ApplicationViewSet=build_viewset(Application)
-StartupProjectViewSet=build_viewset(StartupProject)
-SocialPostViewSet=build_viewset(SocialPost)
-PostCommentViewSet=build_viewset(PostComment)
-NotificationViewSet=build_viewset(Notification)
-ActivityLogViewSet=build_viewset(ActivityLog,True)
-ConversationViewSet=build_viewset(Conversation)
-MessageViewSet=build_viewset(Message)
+ActivityLogViewSet = type(
+    "ActivityLogViewSet",
+    (viewsets.ReadOnlyModelViewSet,),
+    {
+        "queryset": ActivityLog.objects.select_related("actor").all(),
+        "serializer_class": serializer_for(ActivityLog),
+        "permission_classes": (IsAuthenticated, IsUniHubAdmin),
+    },
+)
