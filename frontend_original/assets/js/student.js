@@ -527,8 +527,8 @@ const StudentApp = {
                   </select>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Loyiha havolasi (GitHub / Demo)</label>
-                  <input type="url" id="stp-link" class="form-control" value="https://github.com/unihub-demo/project">
+                  <label class="form-label">Loyiha havolasi (GitHub / portfolio)</label>
+                  <input type="url" id="stp-link" class="form-control" placeholder="https://github.com/username/project">
                 </div>
               </div>
               <div class="form-group">
