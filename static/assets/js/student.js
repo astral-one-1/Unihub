@@ -20,6 +20,9 @@ const StudentApp = {
         UI.toast('Startaplarni yuklab bo‘lmadi: ' + error.message, 'error');
       }
     }
+    if (page === 'social') {
+      await this.loadCreativeActivities();
+    }
     if (page === 'surveys' || page === 'dashboard') {
       try {
         const [surveysResponse, submissionsResponse] = await Promise.all([
@@ -458,47 +461,100 @@ const StudentApp = {
     }
   },
 
+  async loadCreativeActivities() {
+    try {
+      const response = await UniHubAPI.get('posts/');
+      const posts = Array.isArray(response) ? response : (response.results || []);
+      this.backendCreativeActivities = posts.map(post => ({
+        ...post,
+        id: String(post.id),
+        author: String(post.author),
+        images: [post.image, post.image_2, post.image_3, post.image_4, post.image_5].filter(Boolean)
+      }));
+      this.creativeGalleryIndex = this.creativeGalleryIndex || {};
+    } catch (error) {
+      console.error('Ijodiy faoliyatlarni yuklashda xatolik:', error);
+      this.backendCreativeActivities = [];
+      UI.toast('Ijodiy faoliyatlarni yuklab bo‘lmadi: ' + error.message, 'error');
+    }
+  },
+
   renderSocial() {
-    const db = Store.get();
-    const myActs = db.social_activities.filter(a => a.student_id === this.user.id);
+    const activities = this.backendCreativeActivities || [];
     const categories = [
-      'Sport',
-      'Madaniy faoliyat',
-      'Tashkiliy faoliyat',
-      'IT va texnologiyalar',
-      'Ilmiy faoliyat',
-      'Volontyorlik',
+      'Sport', 'Madaniy faoliyat', 'Tashkiliy faoliyat',
+      'IT va texnologiyalar', 'Ilmiy faoliyat', 'Volontyorlik',
       'Boshqa faoliyatlar'
     ];
 
     const html = `
       <div class="page-header">
         <div>
-          <h1 class="page-title">Mening ijtimoiy faolligim</h1>
-          <p class="page-subtitle">Sport, IT, ilm-fan, volontyorlik va madaniy tadbirlardagi ishtirokingizni ulashing</p>
+          <h1 class="page-title">Ijodiy faoliyat</h1>
+          <p class="page-subtitle">Yutuqlaringiz, tadbirlar va ijodiy ishlaringizni rasmlar bilan barcha talabalar bilan ulashing</p>
         </div>
-        <button class="btn btn-primary" onclick="UI.openModal('social-modal')"><i data-lucide="plus"></i> Yangi faollik qo‘shish</button>
+        <button class="btn btn-primary" onclick="UI.openModal('social-modal')"><i data-lucide="plus"></i> Yangi faoliyat qo‘shish</button>
       </div>
 
       <div class="grid-2">
-        ${myActs.map(act => `
-          <div class="card">
-            <div class="flex-between mb-2">
-              <span class="badge badge-primary">${act.category}</span>
-              <span class="text-muted text-sm">${act.created_at}</span>
+        ${activities.map(act => {
+          const images = act.images || [];
+          const index = Math.min(this.creativeGalleryIndex[act.id] || 0, Math.max(images.length - 1, 0));
+          const author = Store.getUserById(act.author);
+          const authorName = author?.full_name || (act.author === String(this.user.id) ? this.user.full_name : 'Talaba');
+          const date = act.created_at ? new Date(act.created_at).toLocaleDateString('uz-UZ') : '';
+          return `
+            <div class="card creative-activity-card">
+              <div class="flex-between mb-2">
+                <span class="badge badge-primary">${act.category || 'Faoliyat'}</span>
+                <span class="text-muted text-sm">${date}</span>
+              </div>
+              <div class="text-muted text-sm mb-2"><i data-lucide="user-round" style="width:14px;height:14px;vertical-align:middle;"></i> ${authorName}</div>
+              <h3 class="fw-700">${act.title || 'Ijodiy faoliyat'}</h3>
+              <p class="text-muted text-sm mt-1">${act.content || ''}</p>
+              ${images.length ? `
+                <div class="creative-gallery" data-gallery-post="${act.id}">
+                  <button type="button" class="creative-gallery-image" onclick="StudentApp.openCreativeImage('${act.id}')" aria-label="Rasmni kattalashtirish">
+                    <img src="${images[index]}" alt="${act.title || 'Faoliyat rasmi'}" loading="lazy">
+                  </button>
+                  ${images.length > 1 ? `
+                    <button type="button" class="creative-gallery-arrow creative-gallery-prev" onclick="StudentApp.shiftCreativeGallery('${act.id}', -1)" aria-label="Oldingi rasm">‹</button>
+                    <button type="button" class="creative-gallery-arrow creative-gallery-next" onclick="StudentApp.shiftCreativeGallery('${act.id}', 1)" aria-label="Keyingi rasm">›</button>
+                    <span class="creative-gallery-count">${index + 1} / ${images.length}</span>
+                  ` : ''}
+                </div>
+                <div class="modal-backdrop startup-lightbox" id="creative-image-${act.id}" onclick="if(event.target===this) UI.closeModal('creative-image-${act.id}')">
+                  <div class="modal-box startup-lightbox-box">
+                    <div class="modal-header">
+                      <span class="modal-title">${act.title || 'Faoliyat rasmi'}</span>
+                      <button type="button" class="icon-btn" onclick="UI.closeModal('creative-image-${act.id}')" aria-label="Yopish"><i data-lucide="x"></i></button>
+                    </div>
+                    <div class="modal-body startup-lightbox-body creative-lightbox-gallery" data-gallery-post="${act.id}">
+                      <img src="${images[index]}" alt="${act.title || 'Faoliyat rasmi'}">
+                      ${images.length > 1 ? `
+                        <button type="button" class="creative-gallery-arrow creative-gallery-prev" onclick="StudentApp.shiftCreativeGallery('${act.id}', -1)" aria-label="Oldingi rasm">‹</button>
+                        <button type="button" class="creative-gallery-arrow creative-gallery-next" onclick="StudentApp.shiftCreativeGallery('${act.id}', 1)" aria-label="Keyingi rasm">›</button>
+                        <span class="creative-gallery-count">${index + 1} / ${images.length}</span>
+                      ` : ''}
+                    </div>
+                  </div>
+                </div>
+              ` : '<div class="startup-image-empty"><i data-lucide="image"></i><span>Rasm biriktirilmagan</span></div>'}
+              ${act.author === String(this.user.id) && images.length < 5 ? `
+                <label class="btn btn-secondary btn-sm mt-2" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                  <i data-lucide="image-plus"></i> Rasm qo‘shish (${images.length}/5)
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple style="display:none;" onchange="StudentApp.addCreativeImages('${act.id}', this)">
+                </label>
+              ` : ''}
             </div>
-            <h3 class="fw-700">${act.title}</h3>
-            <p class="text-muted text-sm mt-1">${act.description}</p>
-            ${act.image ? `<img src="${act.image}" class="post-image" alt="Faollik rasmi">` : ''}
-            <div class="text-muted text-sm mt-2">❤️ ${act.likes.length} ta layk • 💬 ${act.comments.length} ta izoh</div>
-          </div>
-        `).join('')}
+          `;
+        }).join('') || '<div class="card"><p class="text-muted">Hozircha ijodiy faoliyatlar mavjud emas. Birinchi bo‘lib o‘z faoliyatingizni ulashing.</p></div>'}
       </div>
 
       <div class="modal-backdrop" id="social-modal">
         <div class="modal-box">
           <div class="modal-header">
-            <span class="modal-title">Yangi ijtimoiy faollik e’lon qilish</span>
+            <span class="modal-title">Yangi ijodiy faoliyat</span>
             <button class="icon-btn" onclick="UI.closeModal('social-modal')"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
           </div>
           <form onsubmit="StudentApp.publishActivity(event)">
@@ -506,59 +562,126 @@ const StudentApp = {
               <div class="form-group">
                 <label class="form-label">Kategoriya</label>
                 <select id="act-cat" class="form-control">
-                  ${categories.map(c => `<option value="${c}">${c}</option>`).join('')}
+                  ${categories.map(category => `<option value="${category}">${category}</option>`).join('')}
                 </select>
               </div>
               <div class="form-group">
                 <label class="form-label">Sarlavha</label>
-                <input type="text" id="act-title" class="form-control" required placeholder="Masalan: Respublika dasturlash olimpiadasi">
+                <input type="text" id="act-title" class="form-control" required maxlength="200" placeholder="Masalan: Respublika dasturlash olimpiadasi">
               </div>
               <div class="form-group">
-                <label class="form-label">Tavsif (Ixtiyoriy)</label>
-                <textarea id="act-desc" class="form-control" placeholder="Tadbir haqida qisqacha ma’lumot..."></textarea>
+                <label class="form-label">Tavsif</label>
+                <textarea id="act-desc" class="form-control" placeholder="Faoliyat haqida qisqacha ma’lumot..."></textarea>
               </div>
               <div class="form-group">
-                <label class="form-label">Rasm yuklash (Ixtiyoriy)</label>
-                <input type="file" id="act-img" accept="image/*" class="form-control">
+                <label class="form-label">Rasmlar (5 tagacha)</label>
+                <input type="file" id="act-img" accept="image/jpeg,image/png,image/webp" multiple class="form-control">
+                <small class="text-muted">JPG, PNG yoki WEBP. Har biri 5 MB gacha. 1–5 ta rasm tanlashingiz mumkin.</small>
+                <div id="act-image-previews" class="creative-upload-previews"></div>
               </div>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" onclick="UI.closeModal('social-modal')">Bekor qilish</button>
-              <button type="submit" class="btn btn-primary">Nashr qilish</button>
+              <button type="submit" id="creative-submit-btn" class="btn btn-primary">Nashr qilish</button>
             </div>
           </form>
         </div>
       </div>
     `;
     UI.renderShell('social', html);
+    const imageInput = document.getElementById('act-img');
+    if (imageInput) imageInput.addEventListener('change', () => {
+      const previews = document.getElementById('act-image-previews');
+      const files = Array.from(imageInput.files || []);
+      const valid = files.length <= 5 && files.every(file =>
+        ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size <= 5 * 1024 * 1024
+      );
+      if (!valid) {
+        imageInput.value = '';
+        previews.innerHTML = '';
+        UI.toast('5 tagacha JPG, PNG yoki WEBP rasm tanlang. Har biri 5 MB dan oshmasin.', 'error');
+        return;
+      }
+      previews.innerHTML = files.map(file => `<img src="${URL.createObjectURL(file)}" alt="Tanlangan rasm">`).join('');
+    });
   },
 
-  publishActivity(e) {
-    e.preventDefault();
-    const fileInput = document.getElementById('act-img');
-    const finalize = (imgData = '') => {
-      const db = Store.get();
-      const title = document.getElementById('act-title').value.trim();
-      db.social_activities.unshift({
-        id: 'act-' + Date.now(),
-        student_id: this.user.id,
-        category: document.getElementById('act-cat').value,
-        title,
-        description: document.getElementById('act-desc').value.trim(),
-        image: imgData,
-        created_at: 'Hozirgina',
-        likes: [],
-        comments: []
-      });
-      Store.save(db);
-      UI.closeModal('social-modal');
-      UI.toast('Ijtimoiy faollik lentaga joylandi!');
+  shiftCreativeGallery(postId, direction) {
+    const post = (this.backendCreativeActivities || []).find(item => String(item.id) === String(postId));
+    if (!post || !post.images || post.images.length < 2) return;
+    const current = this.creativeGalleryIndex[postId] || 0;
+    this.creativeGalleryIndex[postId] = (current + direction + post.images.length) % post.images.length;
+    const index = this.creativeGalleryIndex[postId];
+    document.querySelectorAll(`[data-gallery-post="${postId}"]`).forEach(gallery => {
+      const img = gallery.querySelector('img');
+      if (img) img.src = post.images[index];
+      const counter = gallery.querySelector('.creative-gallery-count');
+      if (counter) counter.textContent = `${index + 1} / ${post.images.length}`;
+    });
+  },
+
+  openCreativeImage(postId) {
+    UI.openModal('creative-image-' + postId);
+  },
+
+  async addCreativeImages(postId, input) {
+    const files = Array.from(input?.files || []);
+    if (!files.length) return;
+    const post = (this.backendCreativeActivities || []).find(item => String(item.id) === String(postId));
+    if (!post) return;
+    const remaining = 5 - (post.images || []).length;
+    if (files.length > remaining || !files.every(file =>
+      ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size <= 5 * 1024 * 1024
+    )) {
+      UI.toast(`Faqat JPG, PNG yoki WEBP tanlang. Yana ${remaining} tagacha rasm qo‘shishingiz mumkin (har biri 5 MB gacha).`, 'error');
+      input.value = '';
+      return;
+    }
+    const slots = ['image', 'image_2', 'image_3', 'image_4', 'image_5'];
+    const formData = new FormData();
+    files.forEach((file, index) => formData.append(slots[(post.images || []).length + index], file));
+    try {
+      await UniHubAPI.patchForm(`posts/${postId}/`, formData);
+      await this.loadCreativeActivities();
+      UI.toast('Rasmlar muvaffaqiyatli yuklandi!');
       this.renderSocial();
-    };
-    if (fileInput.files && fileInput.files[0]) {
-      UI.readFileAsDataURL(fileInput.files[0], finalize);
-    } else {
-      finalize('');
+    } catch (error) {
+      console.error('Ijodiy faoliyat rasmlarini yuklashda xatolik:', error);
+      UI.toast('Rasmlar yuklanmadi: ' + error.message, 'error');
+      input.value = '';
+    }
+  },
+
+  async publishActivity(e) {
+    e.preventDefault();
+    const button = document.getElementById('creative-submit-btn');
+    const fileInput = document.getElementById('act-img');
+    const files = Array.from(fileInput?.files || []);
+    if (files.length > 5 || !files.every(file =>
+      ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size <= 5 * 1024 * 1024
+    )) {
+      UI.toast('5 tagacha JPG, PNG yoki WEBP rasm tanlang. Har biri 5 MB dan oshmasin.', 'error');
+      return;
+    }
+    if (button) { button.disabled = true; button.textContent = 'Saqlanmoqda...'; }
+    try {
+      const formData = new FormData();
+      formData.append('title', document.getElementById('act-title').value.trim());
+      formData.append('category', document.getElementById('act-cat').value);
+      formData.append('content', document.getElementById('act-desc').value.trim() || document.getElementById('act-title').value.trim());
+      formData.append('is_published', 'true');
+      const slots = ['image', 'image_2', 'image_3', 'image_4', 'image_5'];
+      files.forEach((file, index) => formData.append(slots[index], file));
+      await UniHubAPI.postForm('posts/', formData);
+      await this.loadCreativeActivities();
+      UI.closeModal('social-modal');
+      UI.toast('Ijodiy faoliyat serverga saqlandi va talabalar uchun e’lon qilindi!');
+      this.renderSocial();
+    } catch (error) {
+      console.error('Ijodiy faoliyatni saqlashda xatolik:', error);
+      UI.toast('Faoliyat saqlanmadi: ' + error.message, 'error');
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Nashr qilish'; }
     }
   },
 
