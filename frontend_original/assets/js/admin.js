@@ -592,10 +592,7 @@ const AdminApp = {
           <h1 class="page-title">Admin Profili, Bildirishnomalar va Sozlamalar</h1>
           <p class="page-subtitle">Shaxsiy ma’lumotlar va tizim parametrlarini boshqarish</p>
         </div>
-        <button class="btn btn-danger btn-sm" onclick="Store.reset(); UI.toast('Demo ma’lumotlar boshlang‘ich holatga qaytarildi'); location.reload();">
-          <i data-lucide="rotate-ccw"></i> Demo bazani tiklash
-        </button>
-      </div>
+</div>
       <div class="grid-2">
         <div class="card" id="profile">
           <div class="card-header"><span class="card-title">Administrator profili</span></div>
