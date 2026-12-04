@@ -823,6 +823,45 @@ class ConversationSerializer(serializers.ModelSerializer):
         many=True, queryset=User.objects.filter(is_active=True), required=False
     )
 
+    def validate_participants(self, participants):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not user or not user.is_authenticated:
+            raise serializers.ValidationError("Suhbat yaratish uchun tizimga kiring.")
+        if len(participants) > 30:
+            raise serializers.ValidationError("Bir suhbatda 30 nafardan ortiq ishtirokchi bo‘lishi mumkin emas.")
+
+        peers = {participant.pk for participant in participants if participant.pk != user.pk}
+        if not peers or user.is_superuser or user.role == "admin":
+            return participants
+
+        if user.role == "student":
+            try:
+                group_id = user.student_profile.group_id
+            except Exception:
+                raise serializers.ValidationError("Talaba guruhi aniqlanmadi.")
+            allowed_users = User.objects.filter(
+                models.Q(student_profile__group_id=group_id)
+                | models.Q(tutor_profile__assignments__group_id=group_id),
+                is_active=True,
+            ).distinct()
+        elif user.role == "tutor":
+            group_ids = user_managed_group_ids(user) or []
+            allowed_users = User.objects.filter(
+                models.Q(student_profile__group_id__in=group_ids)
+                | models.Q(tutor_profile__assignments__group_id__in=group_ids),
+                is_active=True,
+            ).distinct()
+        else:
+            allowed_users = User.objects.none()
+
+        allowed_ids = set(allowed_users.values_list("pk", flat=True))
+        if not peers.issubset(allowed_ids):
+            raise serializers.ValidationError(
+                "Suhbatga faqat siz bilan bir guruhdagi talabalar yoki biriktirilgan tyutorlarni qo‘shishingiz mumkin."
+            )
+        return participants
+
     class Meta:
         model = Conversation
         fields = ("id", "title", "participants", "created_at")
