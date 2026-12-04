@@ -577,7 +577,7 @@ const StudentApp = {
                 </div>
                 <div class="form-group">
                   <label class="form-label">Loyiha havolasi (GitHub / Demo)</label>
-                  <input type="url" id="stp-link" class="form-control" value="https://github.com/unihub-demo/project">
+                  <input type="url" id="stp-link" class="form-control" placeholder="https://github.com/loyiha">
                 </div>
               </div>
               <div class="form-group">
