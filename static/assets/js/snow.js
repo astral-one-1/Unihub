@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (document.getElementById('unihub-snow-layer')) return;
 
   const style = document.createElement('style');
@@ -41,7 +41,7 @@
   const layer = document.createElement('div');
   layer.id = 'unihub-snow-layer';
   layer.setAttribute('aria-hidden', 'true');
-  const count = window.innerWidth < 600 ? 22 : 42;
+  const count = reducedMotion ? 10 : (window.innerWidth < 600 ? 22 : 42);
   const fragment = document.createDocumentFragment();
 
   for (let i = 0; i < count; i += 1) {
@@ -50,9 +50,9 @@
     flake.textContent = Math.random() > 0.72 ? '✦' : '•';
     flake.style.setProperty('--snow-left', `${Math.random() * 100}%`);
     flake.style.setProperty('--snow-size', `${3 + Math.random() * 7}px`);
-    flake.style.setProperty('--snow-duration', `${12 + Math.random() * 18}s`);
+    flake.style.setProperty('--snow-duration', `${reducedMotion ? 40 + Math.random() * 15 : 12 + Math.random() * 18}s`);
     flake.style.setProperty('--snow-delay', `${-Math.random() * 28}s`);
-    flake.style.setProperty('--snow-drift', `${-35 + Math.random() * 70}px`);
+    flake.style.setProperty('--snow-drift', `${reducedMotion ? -8 + Math.random() * 16 : -35 + Math.random() * 70}px`);
     flake.style.setProperty('--snow-opacity', `${0.25 + Math.random() * 0.55}`);
     flake.style.setProperty('--snow-color', Math.random() > 0.5 ? '#d9edff' : '#ffffff');
     fragment.appendChild(flake);
