@@ -29,7 +29,13 @@ const UI = {
     }
     const el = document.createElement('div');
     el.className = `toast ${type}`;
-    el.innerHTML = `<i data-lucide="${type === 'danger' ? 'alert-circle' : type === 'warning' ? 'alert-triangle' : 'check-circle-2'}" style="width:18px;height:18px;"></i><span>${message}</span>`;
+    const icon = document.createElement('i');
+    icon.setAttribute('data-lucide', type === 'danger' ? 'alert-circle' : type === 'warning' ? 'alert-triangle' : 'check-circle-2');
+    icon.style.width = '18px';
+    icon.style.height = '18px';
+    const text = document.createElement('span');
+    text.textContent = String(message ?? '');
+    el.append(icon, text);
     container.appendChild(el);
     if (window.lucide) lucide.createIcons();
     setTimeout(() => {
