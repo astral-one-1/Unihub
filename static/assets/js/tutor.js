@@ -232,6 +232,7 @@ const TutorApp = {
                   </tbody>
                 </table>
               </div>
+              <a href="students.html?group=${g.id}" class="btn btn-secondary btn-sm mt-2" style="width:100%;">Shu guruh talabalarini ko‘rish</a>
             </div>
           `;
         }).join('')}
