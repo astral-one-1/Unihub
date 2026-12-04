@@ -16,7 +16,7 @@ class User(AbstractUser):
     is_active = models.BooleanField(default=True)
 
     def save(self, *args, **kwargs):
-        if self._state.adding and self.role == self.Role.STUDENT:
+        if self._state.adding and self.role == self.Role.STUDENT and not self.is_superuser:
             self.must_change_password = True
         if not self.full_name:
             self.full_name = self.get_full_name() or self.username
