@@ -369,10 +369,13 @@ class StudentAccountSerializer(serializers.ModelSerializer):
                 username=user_data.get("username", ""),
                 full_name=user_data.get("full_name", ""),
             )
-            try:
-                validate_password(password, user=target_user)
-            except DjangoValidationError as exc:
-                raise serializers.ValidationError({"password": list(exc.messages)})
+            # New student accounts receive the administrator's temporary shared password.
+            # Their first login is gated and requires a strong personal password.
+            if self.instance is not None:
+                try:
+                    validate_password(password, user=target_user)
+                except DjangoValidationError as exc:
+                    raise serializers.ValidationError({"password": list(exc.messages)})
         return attrs
 
     @transaction.atomic
@@ -405,7 +408,12 @@ class StudentAccountSerializer(serializers.ModelSerializer):
             setattr(instance.user, field, value)
         if password:
             instance.user.set_password(password)
-        instance.user.save()
+            instance.user.must_change_password = True
+        update_fields = list(user_data.keys())
+        if password:
+            update_fields.extend(["password", "must_change_password"])
+        if update_fields:
+            instance.user.save(update_fields=update_fields)
 
         for field, value in validated_data.items():
             setattr(instance, field, value)
