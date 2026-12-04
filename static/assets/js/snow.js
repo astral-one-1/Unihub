@@ -2,9 +2,9 @@
 (() => {
   'use strict';
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (document.getElementById('unihub-snow-layer')) return;
 
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const style = document.createElement('style');
   style.textContent = `
     #unihub-snow-layer {
@@ -33,6 +33,37 @@
       50% { transform: translate3d(var(--snow-drift), 50vh, 0) rotate(180deg); }
       100% { transform: translate3d(0, 105vh, 0) rotate(360deg); }
     }
+
+    /* Small Santa hat on the UniHub graduation-cap logo, across all roles. */
+    .brand-logo .brand-icon { position: relative; overflow: visible; }
+    .brand-logo .brand-icon::before {
+      content: '';
+      position: absolute;
+      z-index: 2;
+      width: 17px;
+      height: 16px;
+      top: -8px;
+      right: -4px;
+      background: #dc2626;
+      clip-path: polygon(8% 100%, 100% 100%, 68% 0);
+      transform: rotate(8deg);
+      filter: drop-shadow(0 1px 1px rgba(0,0,0,.18));
+      pointer-events: none;
+    }
+    .brand-logo .brand-icon::after {
+      content: '';
+      position: absolute;
+      z-index: 3;
+      width: 17px;
+      height: 5px;
+      top: 5px;
+      right: -5px;
+      border-radius: 5px;
+      background: #fff;
+      box-shadow: 9px -11px 0 -1px #fff;
+      transform: rotate(-14deg);
+      pointer-events: none;
+    }
     @media (max-width: 600px) {
       #unihub-snow-layer .snowflake { text-shadow: 0 0 5px rgba(160, 205, 255, .28); }
     }
@@ -60,5 +91,7 @@
 
   layer.appendChild(fragment);
   document.head.appendChild(style);
-  document.body.appendChild(layer);
+  // Keep the layer outside <body>: UI.renderShell() replaces body.innerHTML
+  // after asynchronous dashboard data loads, which previously removed the snow.
+  document.documentElement.appendChild(layer);
 })();
