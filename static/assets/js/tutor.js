@@ -207,7 +207,7 @@ const TutorApp = {
       </div>
       <div class="grid-2">
         ${myGroups.map(g => {
-          const list = myStudents.filter(s => s.group_id === g.id);
+          const list = myStudents.filter(s => String(s.group_id) === String(g.id));
           return `
             <div class="card">
               <div class="flex-between mb-2">
