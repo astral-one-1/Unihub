@@ -63,10 +63,11 @@ class StartupImageTests(TestCase):
         response = self.client.get("/api/startups/")
 
         self.assertEqual(response.status_code, 200)
-        result = next(item for item in response.data["results"] if item["id"] == project.id)
+        projects = response.data.get("results", response.data)
+        result = next(item for item in projects if item["id"] == project.id)
         self.assertTrue(result["image"].endswith(project.image.url))
 
-    def test_upload_rejects_image_over_five_megabytes(self):
+    def test_upload_rejects_invalid_image_content(self):
         response = self.client.post(
             "/api/startups/",
             {
