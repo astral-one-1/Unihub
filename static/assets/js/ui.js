@@ -400,6 +400,7 @@ const UI = {
     `;
 
     if (window.lucide) lucide.createIcons();
+    this.initLanguage();
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown-wrapper')) {
         document.querySelectorAll('.dropdown-menu.open').forEach(el => el.classList.remove('open'));
@@ -619,7 +620,7 @@ Object.assign(UI, {
     return text;
   },
 
-  applyTranslations(root = document.body) {
+  applyTranslations(root = document.documentElement) {
     if (this.getLanguage() === 'uz' || !root) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const nodes = [];
