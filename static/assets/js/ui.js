@@ -345,6 +345,7 @@ const UI = {
             </div>
 
             <div class="topbar-right">
+              <div id="unihub-language-slot" class="unihub-language-slot"></div>
               <button class="icon-btn" title="Mavzuni almashtirish (Yorug‘ / Tungi)" onclick="UI.toggleTheme()">
                 <i id="theme-icon" data-lucide="${theme === 'dark' ? 'sun' : 'moon'}" style="width:18px;height:18px;"></i>
               </button>
@@ -513,3 +514,152 @@ const UI = {
     reader.readAsDataURL(file);
   }
 };
+
+
+// UniHub multilingual interface (Uzbek / Russian / English).
+Object.assign(UI, {
+  languageCatalog: {
+    "UniHub": ["UniHub", "UniHub"],
+    "Talaba kabinetiga kirish": ["Вход в кабинет студента", "Student portal login"],
+    "Guruhingiz, so‘rovnomalar va startap loyihalarni boshqaring": ["Управляйте своей группой, опросами и стартапами", "Manage your group, surveys and startup projects"],
+    "Universitet Raqamli Ekotizimi": ["Цифровая экосистема университета", "University Digital Ecosystem"],
+    "Ma’lumotni bir marta kiriting — barcha jarayonlarda foydalaning.": ["Введите данные один раз — используйте во всех процессах.", "Enter information once — use it across all processes."],
+    "Administratorlar, tyutorlar va talabalarni yagona raqamli muhitda birlashtiruvchi zamonaviy platforma: so‘rovnomalar, avtomatik Excel hisobotlar, talabalar startaplari va ijtimoiy faollik monitoringi.": ["Современная платформа, объединяющая администраторов, тьюторов и студентов: опросы, автоматические отчёты Excel, студенческие стартапы и мониторинг активности.", "A modern platform connecting administrators, tutors and students: surveys, automated Excel reports, student startups and activity monitoring."],
+    "Talaba": ["Студент", "Student"], "Tyutor": ["Тьютор", "Tutor"], "Administrator": ["Администратор", "Administrator"],
+    "Foydalanuvchi nomi (Login)": ["Имя пользователя (логин)", "Username (Login)"], "Login": ["Логин", "Login"],
+    "Parol": ["Пароль", "Password"], "Tizimga kirish": ["Войти в систему", "Sign in"],
+    "Parolni ko‘rsatish": ["Показать пароль", "Show password"], "Parolni tiklash": ["Восстановление пароля", "Reset password"],
+    "Bekor qilish": ["Отмена", "Cancel"], "Yuborish": ["Отправить", "Submit"],
+    "Email yoki Login": ["Email или логин", "Email or Login"],
+    "Universitet elektron pochtangiz yoki talaba/tyutor ID raqamingizni kiriting. Tiklash havolasi yuboriladi.": ["Введите университетскую почту или ID студента/тьютора. Вам будет отправлена ссылка для восстановления.", "Enter your university email or student/tutor ID. A reset link will be sent."],
+    "Birinchi kirish xavfsizligi": ["Безопасность первого входа", "First-login security"],
+    "Yangi parol yarating": ["Создайте новый пароль", "Create a new password"],
+    "Hisobingiz dastlabki umumiy parol bilan yaratilgan. Davom etish uchun shaxsiy va kuchli parol o‘rnatishingiz shart.": ["Для вашей учётной записи был создан временный пароль. Чтобы продолжить, установите личный надёжный пароль.", "Your account was created with a temporary password. Set a personal, strong password to continue."],
+    "Yangi parol": ["Новый пароль", "New password"], "Parol xavfsizligi": ["Надёжность пароля", "Password strength"],
+    "Parol kiriting": ["Введите пароль", "Enter a password"], "Kamida 10 ta belgi": ["Не менее 10 символов", "At least 10 characters"],
+    "Kamida bitta katta harf (A–Z)": ["Хотя бы одна заглавная буква (A–Z)", "At least one uppercase letter (A–Z)"],
+    "Kamida bitta maxsus belgi (! @ # $ ...)": ["Хотя бы один специальный символ (! @ # $ ...)", "At least one special character (! @ # $ ...)"],
+    "Tasdiqlash parol bilan mos": ["Пароли совпадают", "Passwords match"],
+    "Yangi parolni tasdiqlang": ["Подтвердите новый пароль", "Confirm new password"],
+    "Parollar bir-biriga mos kelmayapti.": ["Пароли не совпадают.", "Passwords do not match."],
+    "Parolingizni hech kim bilan ulashmang. UniHub xodimlari sizdan parolingizni so‘ramaydi.": ["Никому не сообщайте свой пароль. Сотрудники UniHub никогда не запрашивают ваш пароль.", "Never share your password. UniHub staff will never ask for it."],
+    "Parolni saqlash va davom etish": ["Сохранить пароль и продолжить", "Save password and continue"],
+    "Zaif": ["Слабый", "Weak"], "O‘rtacha": ["Средний", "Medium"], "Kuchli": ["Надёжный", "Strong"],
+    "Asosiy": ["Главная", "Main"], "Asosiy boshqaruv": ["Основное управление", "Main management"],
+    "Monitoring va tahlil": ["Мониторинг и аналитика", "Monitoring and analytics"], "Tizim": ["Система", "System"],
+    "Admin Dashboard": ["Панель администратора", "Admin dashboard"], "Tyutor Dashboard": ["Панель тьютора", "Tutor dashboard"],
+    "Talaba Dashboard": ["Панель студента", "Student dashboard"], "Tyutorlar boshqaruvi": ["Управление тьюторами", "Tutor management"],
+    "Guruhlar boshqaruvi": ["Управление группами", "Group management"], "Talabalar umumiy ko‘rinishi": ["Обзор студентов", "Student overview"],
+    "Tyutor faolligi monitoringi": ["Мониторинг активности тьюторов", "Tutor activity monitoring"],
+    "Hisobotlar va statistika": ["Отчёты и статистика", "Reports and statistics"],
+    "Bildirishnomalar": ["Уведомления", "Notifications"], "Admin profili": ["Профиль администратора", "Admin profile"],
+    "Sozlamalar": ["Настройки", "Settings"], "Mening guruhlarim": ["Мои группы", "My groups"],
+    "Talabalar boshqaruvi": ["Управление студентами", "Student management"], "So‘rovnomalar": ["Опросы", "Surveys"],
+    "Arizalarni ko‘rib chiqish": ["Рассмотрение заявок", "Review applications"], "Excel hisobotlar": ["Отчёты Excel", "Excel reports"],
+    "Talabalar faolligi": ["Активность студентов", "Student activity"], "Startap loyihalar": ["Стартап-проекты", "Startup projects"],
+    "Ichki xabarlar (Chat)": ["Внутренние сообщения (чат)", "Internal messages (Chat)"],
+    "Tyutor profili": ["Профиль тьютора", "Tutor profile"], "Talaba Dashboard": ["Панель студента", "Student dashboard"],
+    "Mening profilim": ["Мой профиль", "My profile"], "Mening guruhim": ["Моя группа", "My group"],
+    "So‘rov va arizalar": ["Опросы и заявки", "Surveys and applications"], "Ijtimoiy faollik": ["Социальная активность", "Social activity"],
+    "Talabalar lentasi": ["Лента студентов", "Student feed"], "Obunalar (Following)": ["Подписки", "Following"],
+    "Tizimdan chiqish": ["Выйти из системы", "Log out"], "Profil": ["Профиль", "Profile"], "Chiqish": ["Выход", "Log out"],
+    "O‘qilgan deb belgilash": ["Отметить как прочитанное", "Mark as read"], "Barchasini ko‘rish": ["Посмотреть все", "View all"],
+    "Talaba, guruh, startap yoki so‘rovnoma qidirish...": ["Поиск студента, группы, стартапа или опроса...", "Search students, groups, startups or surveys..."],
+    "Hech narsa topilmadi": ["Ничего не найдено", "Nothing found"], "Faol": ["Активен", "Active"],
+    "Nofaol": ["Неактивен", "Inactive"], "Tasdiqlangan": ["Одобрено", "Approved"],
+    "Ko‘rib chiqilmoqda": ["На рассмотрении", "Under review"], "Rad etilgan": ["Отклонено", "Rejected"],
+    "Ma’lumotlarni saqlash": ["Сохранить данные", "Save information"], "Profilni yangilash": ["Обновить профиль", "Update profile"],
+    "Rasm yuklash": ["Загрузить фото", "Upload photo"], "Avatar ranglari": ["Цвета аватара", "Avatar colors"],
+    "Kamalak tartibida": ["В порядке радуги", "Rainbow order"], "Yangi rang:": ["Новый цвет:", "New color:"],
+    "+ Rang qo‘shish": ["+ Добавить цвет", "+ Add color"], "Rangni olib tashlash": ["Убрать цвет", "Remove color"],
+    "Mavzuni o‘zgartirish": ["Изменить тему", "Change theme"], "Mavzuni almashtirish (Yorug‘ / Tungi)": ["Переключить тему (Светлая / Тёмная)", "Toggle theme (Light / Dark)"],
+    "Yorug‘": ["Светлая", "Light"], "Tungi": ["Тёмная", "Dark"],
+    "Salom": ["Здравствуйте", "Hello"], "Startap loyihalarim": ["Мои стартапы", "My startups"],
+    "Yuborilgan arizalar": ["Отправленные заявки", "Submitted applications"], "Tasdiqlangan arizalar": ["Одобренные заявки", "Approved applications"],
+    "Tavsiya etilgan faoliyatlar va so‘rovnomalar": ["Рекомендуемые активности и опросы", "Recommended activities and surveys"],
+    "So‘nggi bildirishnomalar": ["Последние уведомления", "Recent notifications"],
+    "Barchasi": ["Все", "All"], "Yangi startap": ["Новый стартап", "New startup"],
+    "Mening tyutorim": ["Мой тьютор", "My tutor"], "Mening kursdoshlarim": ["Мои одногруппники", "My classmates"],
+    "Guruhingizga hali tyutor biriktirilmagan. Administratorga murojaat qiling.": ["К вашей группе ещё не назначен тьютор. Обратитесь к администратору.", "No tutor has been assigned to your group yet. Contact the administrator."],
+    "Shaxsiy akademik ma’lumotlar": ["Личные академические данные", "Personal academic information"],
+    "Ommaviy profil": ["Публичный профиль", "Public profile"], "Yutuqlarim": ["Мои достижения", "My achievements"],
+    "Hozircha kiritilmagan": ["Пока не добавлено", "Not added yet"], "Faol ishtirok": ["Активное участие", "Active participation"],
+    "Tyutor tomonidan tasdiqlangan": ["Подтверждено тьютором", "Approved by tutor"],
+    "Jamoaviy va shaxsiy": ["Командные и личные", "Team and personal"],
+    "Yon panelni yig‘ish": ["Свернуть боковую панель", "Collapse sidebar"],
+    "Guruh": ["Группа", "Group"], "So‘rovnoma": ["Опрос", "Survey"], "Talaba": ["Студент", "Student"]
+  },
+
+  getLanguage() {
+    const saved = localStorage.getItem('unihub_language') || 'uz';
+    return ['uz', 'ru', 'en'].includes(saved) ? saved : 'uz';
+  },
+
+  setLanguage(language) {
+    if (!['uz', 'ru', 'en'].includes(language)) return;
+    localStorage.setItem('unihub_language', language);
+    document.cookie = 'unihub_language=' + language + '; path=/; max-age=31536000; SameSite=Lax';
+    document.documentElement.lang = language;
+    location.reload();
+  },
+
+  translateText(value) {
+    const text = String(value || '');
+    const key = text.trim();
+    if (!key || this.getLanguage() === 'uz') return text;
+    const entry = this.languageCatalog[key];
+    if (entry) {
+      const translated = entry[this.getLanguage() === 'ru' ? 0 : 1];
+      return text.replace(key, translated);
+    }
+    const lang = this.getLanguage();
+    if (key.startsWith('Salom, ')) return text.replace(key, (lang === 'ru' ? 'Здравствуйте, ' : 'Hello, ') + key.slice(7));
+    if (key.startsWith('Muddat: ')) return text.replace('Muddat:', lang === 'ru' ? 'Срок:' : 'Deadline:');
+    if (key.startsWith('Kursdoshlar: ')) return text.replace('Kursdoshlar:', lang === 'ru' ? 'Одногруппники:' : 'Classmates:');
+    return text;
+  },
+
+  applyTranslations(root = document.body) {
+    if (this.getLanguage() === 'uz' || !root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+      const translated = this.translateText(node.nodeValue);
+      if (translated !== node.nodeValue) node.nodeValue = translated;
+    });
+    root.querySelectorAll('[placeholder], [title], [aria-label]').forEach(element => {
+      ['placeholder', 'title', 'aria-label'].forEach(attribute => {
+        const value = element.getAttribute(attribute);
+        if (value) element.setAttribute(attribute, this.translateText(value));
+      });
+    });
+  },
+
+  initLanguage() {
+    const language = this.getLanguage();
+    document.documentElement.lang = language;
+    let slot = document.getElementById('unihub-language-slot');
+    if (!slot) {
+      const authHeader = document.querySelector('.auth-card .flex-between');
+      if (authHeader) {
+        slot = document.createElement('div');
+        slot.id = 'unihub-language-slot';
+        slot.className = 'unihub-language-slot';
+        authHeader.appendChild(slot);
+      }
+    }
+    if (slot) {
+      slot.innerHTML = '<label class="unihub-language-label" for="unihub-language-select">🌐</label><select id="unihub-language-select" class="unihub-language-select" aria-label="Interface language" onchange="UI.setLanguage(this.value)"><option value="uz">🇺🇿 O‘zbekcha</option><option value="ru">🇷🇺 Русский</option><option value="en">🇬🇧 English</option></select>';
+      const select = slot.querySelector('select');
+      if (select) select.value = language;
+    }
+    if (!document.getElementById('unihub-language-styles')) {
+      const style = document.createElement('style');
+      style.id = 'unihub-language-styles';
+      style.textContent = '.unihub-language-slot{display:flex;align-items:center;gap:5px;margin-right:8px}.unihub-language-label{font-size:15px}.unihub-language-select{max-width:142px;min-height:34px;padding:5px 8px;border:1px solid var(--border,#dbe2ea);border-radius:9px;background:var(--surface,#fff);color:var(--text,#172033);font:600 12px Inter,sans-serif;cursor:pointer}.auth-card .unihub-language-slot{margin:0 0 0 auto}.auth-card .unihub-language-select{max-width:150px}';
+      document.head.appendChild(style);
+    }
+    this.applyTranslations();
+  }
+});
