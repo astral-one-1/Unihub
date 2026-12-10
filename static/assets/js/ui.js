@@ -642,7 +642,7 @@ Object.assign(UI, {
     document.documentElement.lang = language;
     let slot = document.getElementById('unihub-language-slot');
     if (!slot) {
-      const authHeader = document.querySelector('.auth-card .flex-between');
+      const authHeader = document.querySelector('.auth-card .flex-between, .password-card');
       if (authHeader) {
         slot = document.createElement('div');
         slot.id = 'unihub-language-slot';
